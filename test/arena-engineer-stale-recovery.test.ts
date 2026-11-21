@@ -32,7 +32,7 @@ function arenaRunRow(startedAt: string) {
   };
 }
 
-function makeDb(row: ReturnType<typeof arenaRunRow>, claimChanges: number) {
+function makeClaimDb(row: ReturnType<typeof arenaRunRow>, claimChanges: number) {
   const batchSql: string[] = [];
   const db = {
     prepare(sql: string) {
@@ -48,7 +48,7 @@ function makeDb(row: ReturnType<typeof arenaRunRow>, claimChanges: number) {
       };
       return statement;
     },
-    async batch(statements: Array<{ sql: string; run: () => Promise<unknown> }>) {
+    async batch(statements: Array<{ sql: string }>) {
       batchSql.push(...statements.map((statement) => statement.sql));
       return [
         { success: true, meta: { changes: claimChanges } },
@@ -63,16 +63,23 @@ function makeDb(row: ReturnType<typeof arenaRunRow>, claimChanges: number) {
 describe("Arena Engineer stale request recovery", () => {
   it("atomically reclaims a request older than the recovery window and closes its abandoned report", async () => {
     const row = arenaRunRow(new Date(Date.now() - 45 * 60_000).toISOString());
-    const db = makeDb(row, 1);
+    const db = makeClaimDb(row, 1);
     const env = { ENVIRONMENT: "staging", DB: db } as unknown as Env;
     await expect(claimArenaEngineer(env, runId)).resolves.toBe("claimed");
     expect(db.batchSql).toHaveLength(2);
-    expect(db.batchSql.join("\n")).toContain("UPDATE arena_engineer_reports SET status = 'failed'");
     expect(db.batchSql[0]).toContain("engineer_started_at IS NULL OR engineer_started_at < ?");
-    expect(db.batchSql[1]).toContain("status = 'failed'");
+    expect(db.batchSql[1]).toContain("UPDATE arena_engineer_reports SET status = 'failed'");
     expect(db.batchSql[1]).toContain("engineer_stale_recovered");
     expect(db.batchSql[1]).toContain("created_at < ?");
-  
+  });
+
+  it("does not reclaim an active Engineer request", async () => {
+    const row = arenaRunRow(new Date(Date.now() - 2 * 60_000).toISOString());
+    const db = makeClaimDb(row, 0);
+    const env = { ENVIRONMENT: "staging", DB: db } as unknown as Env;
+    await expect(claimArenaEngineer(env, runId)).resolves.toBe("busy");
+  });
+
   it("persists safe latency and token diagnostics on an Engineer failure row", async () => {
     const calls: Array<{ sql: string; values: unknown[] }> = [];
     const db = {
@@ -109,13 +116,5 @@ describe("Arena Engineer stale request recovery", () => {
     expect(calls[0].sql).toContain("tokens_json");
     expect(calls[0].values).toContain(56_650);
     expect(calls[0].values).toContain(JSON.stringify({ promptTokens: 2_100, outputTokens: 8_192, thinkingTokens: 3_200, totalTokens: 10_292 }));
-  });
-});
-
-  it("does not reclaim an active Engineer request", async () => {
-    const row = arenaRunRow(new Date(Date.now() - 2 * 60_000).toISOString());
-    const db = makeDb(row, 0);
-    const env = { ENVIRONMENT: "staging", DB: db } as unknown as Env;
-    await expect(claimArenaEngineer(env, runId)).resolves.toBe("busy");
   });
 });
