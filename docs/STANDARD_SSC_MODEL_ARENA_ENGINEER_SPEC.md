@@ -1,6 +1,6 @@
 # Standard SSC Model Arena — Arena Engineer specification
 
-**Status:** E1–E5 merged and deployed to isolated staging; D1 migration verified; login smoke passed; authenticated benchmark/judge/Engineer acceptance pending  
+**Status:** E1–E5 deployed to isolated staging Worker v15; D1 migration verified; login smoke passed; Engineer progress-feedback correction in PR #412; authenticated feature acceptance pending  
 **Checkpoint:** 2026-11-22 IST  
 **Repository:** ashini-x/parmar-ai  
 **Scope:** Isolated Model Arena staging Worker only  
@@ -481,3 +481,5 @@ After every material update, including design decisions, schema changes, endpoin
 
 - **2026-11-22:** Arena staging deploy workflow run `44942783069` succeeded. The workflow validated the exact dedicated Worker/D1 target, passed the staging bundle dry-run, skipped the migration step only because the recovery marker was present, deployed Worker version 15 (`660368c9-ad73-4261-a5b5-5a98283afbe6`) to 100%, and passed the admin login HTTP 200 smoke test. Live read-back verified `ENVIRONMENT=staging`, `APP_VERSION=arena-staging-1`, Engineer model `gemini-3.8-flash`, timeout 90,000 ms, output budget 8,192, and the dedicated D1 binding.
 - **2026-11-22:** The authenticated feature flow remains pending. A login smoke test is not evidence of successful generation, blind judge persistence or Engineer report generation.
+
+- **2026-11-22:** PR #412 adds an in-panel Engineer progress state with animated indicator and accessible live status, clear keep-this-tab-open guidance, a refresh path for saved runs reopened while marked running, and visible failure/retry feedback. A UI regression test and staging-only scope allowlist entry are included. The Engineer request remains synchronous in the current page, not a detached background job. PR validation and staging deployment are pending.
