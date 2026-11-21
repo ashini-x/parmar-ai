@@ -379,7 +379,7 @@ Do not mark the Arena fully accepted until both provider outputs and the require
 
 ## 9. New-chat continuation
 
-Use STANDARD_SSC_MODEL_ARENA_CONTINUATION_PROMPT.md as the copyable instruction for the next chat. PR #409 is merged; the E1 staging migration is applied and ledger-verified. Continue with PR #410's pre-applied migration recovery workflow, deploy the Arena staging Worker, verify login smoke and then complete authenticated two-provider, judge and Engineer acceptance. Six runtime secret names (including FREEMODEL_API_KEY) were present at the E0 settings read; values were not retrieved and must not be exposed.
+Use STANDARD_SSC_MODEL_ARENA_CONTINUATION_PROMPT.md as the copyable instruction for the next chat. PRs #409/#410/#412 are merged; the E1 staging migration is applied and ledger-verified; Arena Worker v16 is deployed at 100% and the login smoke passed. Continue only with authenticated two-provider, judge and Engineer acceptance. Six runtime secret names (including FREEMODEL_API_KEY) were present at the E0 settings read; values were not retrieved and must not be exposed.
 
 
 ## 10. Current checkpoint — blind judge corrections and Arena Engineer next work (2026-11-21)
