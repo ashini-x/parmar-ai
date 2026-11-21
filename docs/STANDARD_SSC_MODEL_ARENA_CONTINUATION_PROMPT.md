@@ -1,6 +1,6 @@
 # New-chat continuation prompt — Standard SSC Model Arena / Arena Engineer
 
-Continue acceptance of the Standard SSC Model Arena Engineer in `ashini-x/parmar-ai`. PR #409 implemented and merged E1–E5. PR #410 recovered the D1 migration authorization issue and deployed the Arena staging Worker. The remaining work is authenticated feature acceptance, not another design or deployment exercise.
+Continue acceptance of the Standard SSC Model Arena Engineer in `ashini-x/parmar-ai`. PR #409 implemented and merged E1–E5. PR #410 recovered the D1 migration authorization issue and deployed the Arena staging Worker. PR #412 is open to fix the unclear Engineer click/progress/retry experience before authenticated end-to-end acceptance.
 
 ## Required source reading
 
@@ -31,6 +31,10 @@ Recheck latest main, PRs, workflows, Cloudflare Worker version, D1 ledger/tables
 - Runtime secret binding names were present in earlier settings reads, but no values were retrieved. No secret values were exposed.
 - The GitHub Actions Cloudflare token needs D1 Read/Write (D1 Edit) for future normal migration applies. The recovery marker is only for an already-applied and independently verified migration; do not reuse it for future migrations without that verification.
 
+## Open UX correction — PR #412
+
+The owner reported that clicking Engineer appeared unresponsive. The current call is synchronous in the same browser tab; it is not a detached background job. PR #412 adds a prominent in-panel spinner and live progress text, tells the owner to keep the tab open, provides saved-run refresh for a reopened `running` state, and shows the failure reason with a retry action. It also adds a UI regression test and updates the staging-only validation allowlist. Do not claim this fix is deployed until PR CI, merge and Arena staging deployment all pass.
+
 ## Merged implementation
 
 - Saved benchmark runs before returning an opaque run ID.
@@ -44,16 +48,17 @@ Recheck latest main, PRs, workflows, Cloudflare Worker version, D1 ledger/tables
 
 No production Worker deployment, production D1 migration, production secrets/Queues/DOs, Telegram/student-facing behavior, production prompts or quotas were changed. PR #409 and PR #410 used the `[staging-only]` prefix. The production deployment jobs were excluded.
 
-## Next task — authenticated acceptance
+## Next task — finish PR #412, then authenticated acceptance
 
-1. Use an approved authenticated owner/admin session at `https://parmar-ai-arena-staging.thenewtongs.workers.dev/admin/login`.
-2. Verify the Model Arena UI loads and mobile layout is usable.
-3. Generate a real Vertex/FreeModel comparison and confirm a saved run ID is created.
-4. Run the blind judge and verify the saved scorecard and provider-side remapping.
-5. Verify Engineer is disabled for unjudged, failed, tied, FreeModel-winning or unsaved results; confirm it is enabled only for the eligible saved Vertex win (or valid Vertex/FreeModel-availability-failure case).
-6. Click Engineer and verify the Gemini report is saved, including structured diagnosis, roadmap, measured/missing telemetry and complete coding-agent prompt.
-7. Reload the page, reopen the saved run/report, copy the prompt, then delete the run and confirm its report is gone.
-8. Record real run/report IDs, result status and any error. Login-page smoke is not authenticated feature acceptance.
-9. If no secure tool can use an already-authenticated owner browser session without exposing passwords/session secrets, leave this stage explicitly pending rather than retrieving secret values or weakening authentication.
+1. Verify PR #412 CI and changed-path production-scope classification. Merge only with the `[staging-only] ` squash subject, then verify the automatic isolated Arena staging deployment and login smoke. Confirm production deployment jobs are skipped.
+2. After deployment, use the approved authenticated owner/admin session at `https://parmar-ai-arena-staging.thenewtongs.workers.dev/admin/login`.
+3. Verify the Model Arena UI loads and mobile layout is usable. Click Engineer once on an eligible saved run: confirm the in-panel spinner and `Request sent · Arena Engineer is working` state appear immediately, the action cannot be double-submitted, and completion/error is visible.
+4. Generate a real Vertex/FreeModel comparison and confirm a saved run ID is created.
+5. Run the blind judge and verify the saved scorecard and provider-side remapping.
+6. Verify Engineer is disabled for unjudged, failed, tied, FreeModel-winning or unsaved results; confirm it is enabled only for the eligible saved Vertex win (or valid Vertex/FreeModel-availability-failure case).
+7. Click Engineer and verify the Gemini report is saved, including structured diagnosis, roadmap, measured/missing telemetry and complete coding-agent prompt.
+8. Reload the page, reopen the saved run/report, copy the prompt, then delete the run and confirm its report is gone.
+9. Record real run/report IDs, result status and any error. Login-page smoke is not authenticated feature acceptance.
+10. If no secure tool can use an already-authenticated owner browser session without exposing passwords/session secrets, leave this stage explicitly pending rather than retrieving secret values or weakening authentication.
 
 The owner already authorized implementation, tests, PRs, merges and staging-only deployment. Do not repeat those completed tasks or ask the owner to run routine workflows. The current remaining gate is the real authenticated Arena → Judge → Engineer acceptance.
