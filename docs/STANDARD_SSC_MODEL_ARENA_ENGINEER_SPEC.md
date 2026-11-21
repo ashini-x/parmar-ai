@@ -437,7 +437,7 @@ After every material update, including design decisions, schema changes, endpoin
 | E2 — original blind judge policy | Preserved; blind mapping/tie tests and full suite passed |
 | E3 — separate Gemini Engineer backend | Merged in PR #409; live Vertex invocation not yet verified |
 | E3 — Engineer eligibility/prompt/report persistence | Merged in PR #409; eligibility and D1-write failure tests passed |
-| E4 — responsive Engineer/history/report UI | Merged in PR #409; browser acceptance pending deployment |
+| E4 — responsive Engineer/history/report UI | Deployed to staging Worker v15; authenticated browser acceptance pending |
 | E5 — automated safety/eligibility/persistence tests | Initial automated suite green; live benchmark matrix pending |
 | E6 — PR/merge/staging deploy | PRs #409 and #410 merged staging-only; Worker v15 deployed; target guard, dry-run and login smoke passed |
 | E6 — authenticated real staging run/judge/Engineer acceptance | Pending; no authenticated benchmark run or saved Engineer report has yet been verified |
