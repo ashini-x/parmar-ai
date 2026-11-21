@@ -332,9 +332,28 @@ describe("Standard SSC Model Arena blind Gemini judge", () => {
         if (instruction.includes("independent blind evaluator")) {
           judgeRequest = body;
           await new Promise((resolve) => setTimeout(resolve, 20));
+          const promptText = String((((body.contents as Array<{ parts: Array<{ text: string }> }>)[0]).parts)[0].text);
+          const judgeInput = JSON.parse(promptText.slice(promptText.indexOf("\\n\\n") + 2)) as {
+            candidateA: { answerPacket: { answer: string } };
+          };
+          const correctAnswerIsA = judgeInput.candidateA.answerPacket.answer === vertexPacket.answer;
+          const orientedOutput = {
+            ...judgeOutput,
+            criteria: Object.fromEntries(Object.entries(judgeOutput.criteria).map(([key, value]) => [
+              key,
+              correctAnswerIsA ? value : { ...value, a: value.b, b: value.a },
+            ])),
+            summary: correctAnswerIsA
+              ? "Candidate A wins because it gives the correct constitutional provision; Candidate B states a different right."
+              : "Candidate B wins because it gives the correct constitutional provision; Candidate A states a different right.",
+            strengthsA: correctAnswerIsA ? judgeOutput.strengthsA : judgeOutput.strengthsB,
+            weaknessesA: correctAnswerIsA ? judgeOutput.weaknessesA : judgeOutput.weaknessesB,
+            strengthsB: correctAnswerIsA ? judgeOutput.strengthsB : judgeOutput.strengthsA,
+            weaknessesB: correctAnswerIsA ? judgeOutput.weaknessesB : judgeOutput.weaknessesA,
+          };
           return Response.json({
             candidates: [{
-              content: { parts: [{ text: JSON.stringify(judgeOutput) }] },
+              content: { parts: [{ text: JSON.stringify(orientedOutput) }] },
               finishReason: "STOP",
             }],
             usageMetadata: {
