@@ -333,7 +333,7 @@ describe("Standard SSC Model Arena blind Gemini judge", () => {
           judgeRequest = body;
           await new Promise((resolve) => setTimeout(resolve, 20));
           const promptText = String((((body.contents as Array<{ parts: Array<{ text: string }> }>)[0]).parts)[0].text);
-          const judgeInput = JSON.parse(promptText.slice(promptText.indexOf("\\n\\n") + 2)) as {
+          const judgeInput = JSON.parse(promptText.slice(promptText.indexOf("\n\n") + 2)) as {
             candidateA: { answerPacket: { answer: string } };
           };
           const correctAnswerIsA = judgeInput.candidateA.answerPacket.answer === vertexPacket.answer;
