@@ -45,6 +45,8 @@ The generic Telegram runtime should be copied independently from Parmar's SSC/Fa
 
 **New-chat prompt:** [STANDARD_SSC_MODEL_ARENA_CONTINUATION_PROMPT.md](STANDARD_SSC_MODEL_ARENA_CONTINUATION_PROMPT.md). PR #412 and its Worker v16 deployment are complete. Continue only with authenticated generation → blind judge → Engineer/report → reopen/copy/delete acceptance.
 
+**Arena Engineer v2 checkpoint (2026-11-22):** PR #415 is merged and Release validation/preview build passed. It reduces the Gemini response contract, builds the coding-agent prompt server-side from saved D1 evidence, records safe failure telemetry and adds 15-minute stale-claim recovery. The first staging deploy stopped before upload at the known D1 migration permission error (API 7403); the E1 migration remains ledger-verified. A marker-based staging-only redeploy is pending. No completed Engineer report has yet been verified.
+
 ## BRVIN — current source of truth
 
 **For every new BRVIN chat, start with [BRVIN_2_MASTER_PLAN.md](BRVIN_2_MASTER_PLAN.md).** It is the current continuation handoff, not an archive or aspirational plan. It points to the only active product-scope, architecture, contract and operator references.
