@@ -1,73 +1,57 @@
 # Standard SSC Model Arena — Staging Handoff
 
-**Status:** Blind judge implementation merged and deployed; post-PR #407 authenticated scorecard remains unverified; Arena Engineer is documented and ready for implementation  
-**Checkpoint:** 2026-11-21 IST  
+**Status:** E0 complete; Arena Engineer E1–E5 implementation prepared on branch; PR/CI/merge/staging deploy and authenticated acceptance pending  
+**Checkpoint:** 2026-11-22 IST  
 **Repository:** https://github.com/ashini-x/parmar-ai  
 **Environment:** Isolated Cloudflare staging Worker only
 
-This is the authoritative handoff for continuing Standard SSC Model Arena work in a new chat. Read it before changing code or infrastructure. It distinguishes facts verified from GitHub/Cloudflare from credential values or provider behavior that have not yet been tested.
+This is the authoritative Arena staging handoff. The 2026-11-22 checkpoint below supersedes earlier stateless/Worker-version statements in historical notes. Read this and the Engineer specification before continuing. Secret values have not been retrieved.
 
-## 1. Current status
+## 1. Current status — 2026-11-22 implementation checkpoint
 
-The Model Arena implementation, blind judge, judge diagnostics, timeout correction, output-token correction and isolated staging deployment workflow are merged into main. The isolated Worker was verified at version 14 with 100% traffic on 2026-11-21. The admin dashboard and FreeModel catalogue were previously observed in the user's browser. The latest judge deployment passed CI, staging deployment and login smoke checks; however, a successful authenticated scorecard after the PR #407 token-budget fix is not yet recorded. Arena Engineer is fully specified in docs/STANDARD_SSC_MODEL_ARENA_ENGINEER_SPEC.md but has not been implemented.
+Main was revalidated at E0:
+- Main SHA: `12ed70ddbfd69837b2d3de9b13e43f11786cd181` (PR #408 merge).
+- PR #408 is merged; its documentation Release validation succeeded.
+- Implementation branch: `feat/arena-engineer-e0-e6`.
+- Latest code/test commit before this documentation update: `6b4d830d9ef53beedf837f3a203b4a0ecb979591`.
+- PR has not yet been created at this checkpoint. No implementation CI result is claimed.
 
 **Live admin URL:** https://parmar-ai-arena-staging.thenewtongs.workers.dev/admin/login
 
-| Area | Current state | Evidence / qualification |
-|---|---|---|
-| Arena implementation | Merged | PR #400 |
-| Staging route guard | Merged and tested | PR #401 and route-guard test |
-| Dedicated staging D1 | Created and bound | ID below |
-| Staging Worker | Deployed | Latest verified run #44894387927; version 14, 100% traffic at checkpoint |
-| workers.dev route | Enabled | Latest Cloudflare API read-back confirmed enabled=true |
-| Login page smoke test | Passed | Latest staging deployment run #44894387927 |
-| Authenticated dashboard | User-browser access observed | User screenshot shows the staging admin dashboard with the Arena model selector |
-| FreeModel catalogue | Loaded in user browser | Screenshot shows catalogue entries including Claude Sonnet 5.5, Claude Opus 5.5, GPT-6 Astra, Kimi K3 and others |
-| Admin username | Configured | arena-admin |
-| Admin password/session secrets | Present by name | Cloudflare settings lists both as Secret; values are not inspectable |
-| Google credential secrets | Present by name | Cloudflare settings lists all three GCP secrets; values and Vertex authentication remain unverified |
-| FreeModel API key | Present by name | Cloudflare settings lists FREEMODEL_API_KEY as secret; key value and account-key label are not inspectable |
-| Initial user-run comparisons | 7 questions submitted with Auto-Router | User-reported; result screenshots/exports have not yet been uploaded or reviewed |
-| Vertex AI generation acceptance | Pending evidence review | Inspect seven runs to establish response success and valid AnswerPackets |
-| FreeModel inference acceptance | Pending evidence review | Catalogue load succeeded; inspect seven runs to establish inference/model IDs and valid AnswerPackets |
-| Overall Arena acceptance | Pending | Do not mark complete until uploaded evidence has been reviewed and remaining coverage gaps tested |
+| Area | Verified state |
+|---|---|
+| Main baseline | PR #408 merged; latest main SHA above |
+| Arena implementation | Branch contains E1–E5 code and initial tests; not merged |
+| Arena Worker at E0 | `parmar-ai-arena-staging`, version 14, 100% traffic |
+| Staging D1 at E0 | `parmar-ai-arena-staging`, ID `30df9bf6-e852-4f15-8fd7-43bd96cb1cdf`, APAC |
+| Staging D1 schema at E0 | 33 pre-existing tables; no `arena_*` tables |
+| Staging Worker DB binding | DB points to the dedicated staging D1 |
+| workers.dev route | Enabled |
+| preview route | Live Cloudflare read-back says `previews_enabled=true`; this contradicts the older PR #401 remediation note below. Do not repeat the older false value as current. |
+| Runtime secrets | Six secret names present; values not read: ADMIN_DASHBOARD_PASSWORD, ADMIN_SESSION_SECRET, GCP_CLIENT_EMAIL, GCP_PRIVATE_KEY, GCP_PRIVATE_KEY_ID, FREEMODEL_API_KEY |
+| Engineer model | Branch configuration defaults `ARENA_ENGINEER_MODEL=gemini-3.8-flash`; separate request/prompt/budgets, but not a distinct stronger model |
+| Production impact | No production D1, secrets, queues, DOs, routes or deployment touched |
 
-A listed secret binding proves only that a secret with that name is configured. It does not reveal, validate or prove the correctness of its value.
+The following feature code is prepared on the branch, not yet live:
+- `migrations/arena-staging/0001_arena_engineer.sql` creates `arena_runs` and `arena_engineer_reports`.
+- `wrangler.arena-staging.jsonc` configures `migrations_dir` only for the dedicated staging D1 `DB` binding.
+- The staging workflow validates the exact Worker, ENVIRONMENT, database name/ID and migration directory before applying migrations.
+- Generation stores each run before returning the opaque run ID.
+- Judging accepts only the run ID, reloads canonical candidate data from D1, retains blind randomization/rubric/tie policy and persists the scorecard before declaring it saved.
+- Engineer accepts only a run ID, rechecks canonical eligibility, then generates and saves structured analysis and the complete coding-agent prompt.
+- History/detail/delete APIs and responsive history/report UI are present.
+- Initial tests cover saved-generation flow, browser-forged candidate/question exclusion, blind judge policy, Engineer eligibility and staging auth/CSRF boundaries.
 
-### 2026-11-21 — browser and initial-test checkpoint
+**Not yet verified:** PR validation, merge, migration application, new Worker deployment, live table existence, authenticated admin session, real Vertex/FreeModel generation, persisted blind judge, real Gemini Engineer report, prompt copy and report reopen after reload. Login-page smoke alone will not prove the authenticated feature works.
 
-A fresh live Cloudflare settings inspection confirmed all six required runtime secret binding names are present and each has type `secret_text`:
-
-- `ADMIN_DASHBOARD_PASSWORD`
-- `ADMIN_SESSION_SECRET`
-- `GCP_CLIENT_EMAIL`
-- `GCP_PRIVATE_KEY`
-- `GCP_PRIVATE_KEY_ID`
-- `FREEMODEL_API_KEY`
-
-The same live inspection confirmed:
-- Worker: `parmar-ai-arena-staging`
-- workers.dev route: enabled
-- `ENVIRONMENT`: present as plain-text configuration
-- `ADMIN_DASHBOARD_USER`: present as plain-text configuration
-- `DB`: bound to the dedicated staging D1 ID `30df9bf6-e852-4f15-8fd7-43bd96cb1cdf`
-
-No secret values were retrieved or printed. The currently configured FreeModel API key's actual value or dashboard label cannot be determined from Cloudflare's binding metadata. In the prior chat, the user was advised to use the FreeModel **Default API Key**; treat that as the recommendation, not verified proof of which key value was stored.
-
-**User-browser evidence:** the user supplied a screenshot of the staging admin dashboard with the FreeModel candidate selector open. The screenshot showed catalogue entries such as Claude Sonnet 5.5, Claude Opus 5.5, GPT-6 Astra, Claude Fable 5.1, Kimi K3 and other entries. This supports that the user reached the dashboard and that FreeModel catalogue discovery was working in the browser at that time. It does not establish that every listed model can successfully perform inference.
-
-**User-reported preliminary exercise:** the user reports that they submitted **seven of their own questions** with **Auto-Router** selected. These seven questions were not the 31-question matrix proposed in the prior assistant response. The user has not uploaded the seven result screenshots or benchmark export in this conversation, and their outputs have not yet been reviewed. Therefore:
-
-- Do not label any of the seven runs PASS, REVIEW or FAIL yet.
-- Do not assume both Gemini and FreeModel succeeded in every run.
-- Do not infer which FreeModel model actually answered from the Auto-Router default label; inspect each result's reported `modelUsed` and any failover details.
-- Do not infer AnswerPacket validity, factual accuracy, latency, token count or cost if the relevant output/metric is not visible.
-- No test result artifact has been uploaded to GitHub at this checkpoint.
-
-The 31-item acceptance matrix suggested earlier remains a future coverage plan, not completed testing. The seven user-authored Auto-Router runs are the only user-reported initial comparison exercise at this point. No pinned individual-model test, current-fact grounding review, deliberate failure-path test, vote/export verification or mobile layout acceptance has been confirmed.
-
-**New-chat instruction:** the user will start a new chat and upload the seven-run evidence there. Review those exact screenshots or benchmark export first. Assess the left Vertex AI/Gemini output and right FreeModel output separately for each run. Capture the question, actual model name/ID, any failover information, success/error state, raw AnswerPacket validity, factual/content quality, latency, token metrics and estimated cost only where shown. Mark absent evidence as unverified. Do not ask the user to repeat a run until its uploaded evidence has been inspected. After that review, identify only the additional tests needed to close the real gaps.
-
+### Deployment and acceptance sequence
+1. Create implementation PR and wait for all repository validation checks.
+2. Fix any failing tests/typecheck/format/security gates.
+3. Merge only after green checks.
+4. Confirm the path-filtered staging workflow applies only the Arena migration to database ID `30df9bf6-e852-4f15-8fd7-43bd96cb1cdf`, runs the Arena config dry-run, deploys only `parmar-ai-arena-staging`, and passes login smoke.
+5. Re-read Cloudflare Worker version and D1 tables; confirm two Arena tables and no production resource changes.
+6. Complete authenticated browser acceptance. Do not retrieve secret values or weaken admin auth to automate it.
+7. Update this handoff, specification, continuation prompt and README with exact PR/merge/workflow/version evidence.
 
 ## 2. GitHub implementation and release history
 
@@ -147,7 +131,7 @@ The staging config has workers_dev=true and keep_vars=true. Keep the dashboard-m
 | Region | APAC |
 | Worker binding | DB |
 
-This is a dedicated staging database, not production parmar-ai D1. The staging config binds only this database. It does not bind the production Telegram Queue, production Durable Object namespace, production BRVIN service, production AI Search or production D1.
+This is a dedicated staging database, not production parmar-ai D1. The staging config binds only this database. It does not bind the production Telegram Queue, production Durable Object namespace, production BRVIN service, production AI Search or production D1. The E1 branch adds an Arena-only migration directory on this D1 binding; do not deploy/apply it before PR merge and the exact-target workflow guard.
 
 ### Plain configuration values in wrangler.arena-staging.jsonc
 
@@ -425,7 +409,7 @@ This section supersedes earlier “immediate next step” wording in this histor
 - Candidate order remains randomized; model/provider labels and operational metrics remain excluded from the judge prompt.
 - Actual authenticated post-PR #407 scorecard acceptance: **not yet confirmed in this handoff**. Do not describe the judge as fully proven until a real scorecard is observed.
 
-### Critical implementation fact: Arena is currently stateless
+### Historical E0 implementation fact: Arena was stateless before this branch
 
 The existing POST /admin/api/arena/run and POST /admin/api/arena/judge both return persistence: stateless. The generation route returns the two candidate outcomes to the browser; the judge route accepts question/context and candidate packets from the browser. Neither writes the run or scorecard to D1.
 
@@ -435,7 +419,7 @@ The staging Worker does have a dedicated D1 binding named DB:
 
 That binding does not mean Arena benchmark rows are persisted. The Engineer feature must add an explicitly isolated migration path and write only to this database. Do not mistake existing admin/other tables or a successful Worker deployment for Arena run persistence.
 
-### Arena Engineer — approved next feature
+### Arena Engineer — current implementation branch (not yet deployed)
 
 Read **docs/STANDARD_SSC_MODEL_ARENA_ENGINEER_SPEC.md** as the canonical detailed product and technical specification.
 

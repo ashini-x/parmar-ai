@@ -1,155 +1,82 @@
 # New-chat continuation prompt — Standard SSC Model Arena + Arena Engineer
 
-Continue work in the Standard SSC Model Arena in ashini-x/parmar-ai. The immediate goal is to implement the approved **Arena Engineer** feature described in docs/STANDARD_SSC_MODEL_ARENA_ENGINEER_SPEC.md. This is the implementation session; the prior chat completed design documentation only.
+Continue the implementation and acceptance of Arena Engineer in `ashini-x/parmar-ai`. This is no longer a design-only task: the E0 baseline has been revalidated and an implementation branch contains the E1–E5 code. Continue from the real current GitHub/Cloudflare state; do not repeat completed work or rely on historical deployment numbers.
 
-## Mandatory first steps
+## Mandatory source-of-truth reading
 
-1. Read AGENTS.md.
-2. Read docs/STANDARD_SSC_MODEL_ARENA_ENGINEER_SPEC.md completely.
-3. Read docs/STANDARD_SSC_MODEL_ARENA_STAGING_HANDOFF.md completely.
-4. Read docs/README.md and this continuation prompt.
-5. Inspect latest main, branches, PRs, commit history, CI/workflow runs and current source. Do not assume historical SHAs or deployment versions below are still current.
-6. Re-check the live Cloudflare Worker parmar-ai-arena-staging: environment, workers.dev route, dedicated D1 binding, latest deployed version and secret binding names. Never retrieve, print or expose secret values.
-7. Reconcile repository, GitHub Actions and Cloudflare facts. Record discrepancies in the handoff before coding.
+Read in full before editing:
+1. `AGENTS.md`
+2. `docs/STANDARD_SSC_MODEL_ARENA_ENGINEER_SPEC.md` (authoritative requirements)
+3. `docs/STANDARD_SSC_MODEL_ARENA_STAGING_HANDOFF.md` (current state/credentials qualification)
+4. `docs/STANDARD_SSC_MODEL_ARENA_CONTINUATION_PROMPT.md` (this file)
+5. `docs/README.md`
 
-## Current verified baseline at the documentation checkpoint — 2026-11-21
+Reinspect the latest main, PRs, branch head, CI/workflows, Arena source/tests and live Cloudflare staging Worker/D1. Verify all version/commit IDs again. Never retrieve Cloudflare secret values.
 
-Repository: ashini-x/parmar-ai  
-Latest main at checkpoint: f6b59c96f2fd7938277c81ca3be4319c679a1d0a (PR #407)  
-Arena Worker: parmar-ai-arena-staging  
-URL: https://parmar-ai-arena-staging.thenewtongs.workers.dev/admin/login  
-Config: wrangler.arena-staging.jsonc  
-Environment: staging  
-Dedicated D1: parmar-ai-arena-staging  
-D1 ID: 30df9bf6-e852-4f15-8fd7-43bd96cb1cdf  
-Google project: project-90db7be4-619f-4ed7-89b  
-Blind judge: gemini-3.8-flash, HIGH thinking  
-FreeModel configured primary candidate: claude-sonnet-5-5
+## Latest verified implementation checkpoint — 2026-11-22 IST
 
-### Merged Arena PRs at this checkpoint
+- E0 main SHA: `12ed70ddbfd69837b2d3de9b13e43f11786cd181`, with PR #408 merged.
+- Implementation branch: `feat/arena-engineer-e0-e6`.
+- Branch code/test checkpoint before this documentation update: `6b4d830d9ef53beedf837f3a203b4a0ecb979591`.
+- PR creation/CI/merge/staging deployment have not yet been completed at this checkpoint.
+- Live Worker before the branch deployment: `parmar-ai-arena-staging`, version 14, 100% traffic.
+- Dedicated D1: `parmar-ai-arena-staging`, ID `30df9bf6-e852-4f15-8fd7-43bd96cb1cdf`; 33 existing tables and no Arena tables at E0.
+- Live workers.dev enabled; live `previews_enabled=true` (older handoff had a stale false value).
+- Six runtime secret binding names present; no values read: ADMIN_DASHBOARD_PASSWORD, ADMIN_SESSION_SECRET, GCP_CLIENT_EMAIL, GCP_PRIVATE_KEY, GCP_PRIVATE_KEY_ID, FREEMODEL_API_KEY.
+- Engineer model defaults to `gemini-3.8-flash` through the new separate `ARENA_ENGINEER_MODEL` setting. It has its own prompt/invocation/output budget/timeout but is not a different Gemini model until a supported alternative is verified.
 
-- #404 added the on-demand randomized blind Gemini judge and kept judging separate from candidate generation.
-- #405 surfaced nested judge failure diagnostics.
-- #406 fixed auth/inference timeout accounting, set a 60-second actual inference timeout and added path-filtered automatic staging deployment.
-- #407 raised judge maxOutputTokens to 8,192 while preserving Gemini 3.8 Flash + HIGH thinking.
+## Implementation already on the branch
 
-PR #407 merge commit: f6b59c96f2fd7938277c81ca3be4319c679a1d0a.  
-Staging deploy run: #44894387927, success.  
-Post-merge release validation: #44894387886, success.  
-Cloudflare staging Worker version at checkpoint: 14, version ID c8154ec7-a1e3-4993-8ea2-636d85d6efbd, 100% traffic. Re-verify before relying on these historical facts.
+- Staging-only D1 migration at `migrations/arena-staging/0001_arena_engineer.sql`; staging Wrangler DB binding points to that migrations directory.
+- Deployment guard checks exact Worker name, staging environment, D1 name and ID, and migration path before running the remote migration.
+- Persisted run records with bounded question/history/provider outputs, random opaque IDs and 90-day expiry.
+- Run creation saves candidate outcomes before returning a run ID; save failures fail closed.
+- Judge now accepts only `runId`, reloads candidate packets/question/context from D1, keeps the current blind A/B randomization, rubric, Gemini 3.8 Flash/HIGH, 8,192 output budget and tie rule, and persists the result.
+- Server-derived eligibility permits Engineer only for a saved Vertex/Left win with higher saved weighted score, or saved availability-only result where Vertex succeeds and FreeModel fails.
+- Separate on-demand Engineer backend: D1-only input, prompt-injection safeguards, schema validation, telemetry, safe error states, persistent diagnosis and full coding-agent prompt.
+- History/detail/delete APIs and responsive saved-history/report UI with copyable prompt.
+- Initial tests for saved generation, forged browser input exclusion, judge behavior, eligibility cases, staging-only DB guard and auth/CSRF.
+- Engineer does not read GitHub files or access GitHub APIs, cannot edit files, run commands, create branches/commits/PRs or deploy. The coding-agent prompt requires a separate repository-aware coding agent to inspect the actual source.
 
-**Important qualification:** CI, staging deployment and login smoke test passed. A successful authenticated scorecard after the PR #407 8,192-token fix has not yet been confirmed in the recorded checkpoint. Do not claim end-to-end judge acceptance until a real scorecard is observed.
+These facts are branch-level implementation, not deployed acceptance.
 
-## Exact product goal
+## Critical production/staging boundary
 
-Build a separate on-demand Gemini engineering-analysis agent named **Arena Engineer**, launched by an **Engineer** button after a completed blind-judged run has been durably saved.
+Never change:
+- Production Telegram or student-facing request/answer behavior.
+- Production D1, secrets, Queues, Durable Objects, routes, bindings, quotas, prompts or deployments.
+- The blind judge prompt, A/B randomization, rubric weights or tie rule as part of Engineer.
+- Admin authentication or CSRF checks to make acceptance easier.
 
-The Engineer is not another judge. It must not alter winner, rubric, scores, randomization or candidate responses. The judge remains blind; Engineer runs afterwards and may know which side is Vertex and which side is FreeModel.
+All new persistence must remain on staging D1 ID `30df9bf6-e852-4f15-8fd7-43bd96cb1cdf`. The staging config must never add production D1, queues, Durable Objects or production service bindings. The deployment workflow runs only for explicit Arena paths on main and must migrate/deploy only `parmar-ai-arena-staging`.
 
-When Vertex beats FreeModel under the saved weighted score, or FreeModel fails while Vertex provides judgeable evidence, the owner can click Engineer. Do not enable it if judging failed, the scorecard was not durably saved, required evidence is missing, or FreeModel won/tied under the current judge policy.
+## Remaining execution — continue autonomously
 
-Engineer uses a separate Gemini call, dedicated system instruction, response schema, model setting, timeout and output budget. It reads a canonical saved run from D1 and generates:
-- Evidence-based diagnosis of why FreeModel underperformed.
-- Speed/latency and router/failover analysis using actual telemetry only.
-- Answer quality, accuracy, completeness, SSC fit and AnswerPacket analysis.
-- Model selection and routing recommendations.
-- Reliability and architecture improvements.
-- A prioritized P0/P1/P2/P3 roadmap with confidence, trade-offs, effort and acceptance tests.
-- A complete copyable Coding-Agent Implementation Prompt for Codex, Claude Code or another repository-aware coding agent.
+1. Verify latest branch head/source and search for all test callers affected by the new D1 requirement.
+2. Run the implementation PR validation; fix TypeScript, Vitest, Node, formatting and Worker dry-run failures.
+3. Review the PR diff for production scope and data-boundary issues. Add/fix tests for persistence failure, duplicate/concurrent judging/Engineer claims, corrupted/oversized records, failed Gemini Engineer output/auth/timeout/report persistence and cascade deletion where practical.
+4. Create/maintain the PR; merge only after all required checks pass.
+5. Confirm the merge triggers only the Arena staging workflow. Verify target guard, migration application, config dry-run, staging deployment and login smoke. Check live Cloudflare Worker version/traffic and D1 schema afterward.
+6. Confirm there are exactly the intended Arena tables and no production resource changes.
+7. Complete authenticated staging acceptance for generation → saved run → blind judge → saved scorecard → eligibility → Engineer → saved report/prompt → reload/reopen → copy prompt → delete. Do not expose or retrieve secret values or weaken auth.
+8. Distinguish login-page smoke from authenticated feature acceptance. If the only available credentials are protected Cloudflare secrets that cannot be used through the approved secure execution path, leave authenticated acceptance explicitly pending rather than fabricating it.
+9. Update this spec, staging handoff, continuation prompt and README after every material update with exact branch/PR/merge/CI/deploy/live evidence.
 
-Engineer is advisory and read-only. It must not edit repository files, access production infrastructure, create PRs, change secrets or deploy. The generated coding-agent prompt must require the coding agent to inspect the actual repository and verify recommendations before implementing them. One run is not proof of general superiority; use repeatable multi-question benchmark evidence before claiming FreeModel is better overall.
+## Acceptance conditions
 
-## Critical architectural fact: current Arena is stateless
-
-At the documentation checkpoint, POST /admin/api/arena/run and POST /admin/api/arena/judge both explicitly return persistence: stateless.
-
-The run handler generates both sides and returns candidate outputs to the browser. The judge handler receives the question/context and candidate packets from the browser. Neither handler stores the run or scorecard in D1.
-
-Do not build Engineer on browser localStorage or trust client-supplied scores/answer packets. E1 and E2 must establish canonical persistence before Engineer is implemented.
-
-## Required staging-only boundaries
-
-- All Arena code, D1 records, migration scripts, tests, history and reports belong to parmar-ai-arena-staging.
-- Use only dedicated Arena D1 ID 30df9bf6-e852-4f15-8fd7-43bd96cb1cdf.
-- Add a separately configured Arena-only migration directory and make the deployment workflow apply migrations only to that staging database after inspecting current Wrangler conventions.
-- The staging route guard allows only /admin and /admin/* when ENVIRONMENT is staging.
-- Preserve admin-session authorization and same-origin/CSRF checks on every state-changing endpoint.
-- Never add production D1, Telegram Queue, Durable Object namespace, BRVIN service, AI Search or any production binding to the Arena Worker.
-- Never change live Telegram/student routes, production prompts, profiles, quotas, production D1, production secrets or production deployments.
-- The Arena deployment workflow automatically deploys only when these Arena-specific paths change on main: src/ai/arena.ts, src/admin/dashboard.ts, wrangler.arena-staging.jsonc, .github/workflows/arena-staging-deploy.yml. Manual workflow_dispatch remains as a fallback with explicit confirmation. Documentation-only changes do not trigger a Worker deployment.
-- Merge and deployment are distinct. After a relevant merge verify the isolated staging deploy and that production deployment jobs were skipped.
-
-## Implementation order — follow the specification
-
-### E0 — Revalidate
-Inspect all current source and live state. Start with:
-- AGENTS.md
-- docs/STANDARD_SSC_MODEL_ARENA_ENGINEER_SPEC.md
-- docs/STANDARD_SSC_MODEL_ARENA_STAGING_HANDOFF.md
-- docs/STANDARD_SSC_MODEL_ARENA_CONTINUATION_PROMPT.md
-- src/ai/arena.ts
-- src/admin/dashboard.ts
-- src/index.ts
-- src/config/env.ts
-- wrangler.arena-staging.jsonc
-- .github/workflows/arena-staging-deploy.yml
-- existing D1 migrations and tests
-
-Verify whether the real blind judge completes an authenticated scorecard with the deployed 8,192-token budget. If not observed, keep that qualification explicit. Do not infer success from deployment alone.
-
-### E1 — Persist Arena runs
-Design the staging-only D1 schema/migrations. Persist question, bounded recent conversation, both candidate outputs, safe model/failure metadata, actual timing/token/cost estimates and prompt provenance under an opaque run ID. Add paginated list/load/delete support and saved-run UI. Bound input/row sizes and add retention/deletion rules. Never store credentials or arbitrary environment values.
-
-### E2 — Persist judge results
-Refactor judging to accept a saved run ID, load canonical candidate packets on the server, preserve blind randomization and the current rubric exactly, and persist the result/weighted scores before reporting the run as judged. Implement safe idempotency/recovery. If the judge succeeds but persistence fails, clearly report the unsaved state and never enable Engineer.
-
-### E3 — Implement independent Gemini Engineer
-Inspect model availability and project/location support before choosing a distinct strong Gemini model. Do not invent a model ID or silently switch providers. Use separate Engineer prompt/schema/timeout/output budget. Assemble input from the saved run, judge result and a small versioned architecture context. Use actual metrics only and label missing metrics unavailable. Treat every candidate/question field as untrusted data. Save the report and full coding-agent prompt before returning success.
-
-### E4 — UI and report history
-Add Engineer eligibility logic, button, in-progress state, safe error/retry, View Report state, report view, prompt copy and reopenable saved history. Include deletion with confirmation. Ensure responsive mobile UI. Do not add code-edit or deployment buttons.
-
-### E5 — Acceptance
-At minimum test:
-- Vertex wins → persisted result → Engineer enabled.
-- FreeModel wins or tie → Engineer unavailable by default.
-- Judge failed or save failed → Engineer unavailable.
-- FreeModel generation failure with a valid Vertex candidate → diagnosis path.
-- Missing run, corrupted/oversized record, stale schema and unauthorized/cross-origin request → fail closed.
-- Repeated/concurrent clicks → no duplicate uncontrolled Gemini calls.
-- Gemini malformed output, timeout, auth failure and D1 report-save failure → safe state and retry.
-- Candidate prompt injection → treated as untrusted data.
-- Report/prompt reopen after page reload.
-- Delete run → report and access removed.
-- Only staging D1 receives writes.
-
-Review real report quality: diagnosis must cite evidence, separate facts from hypotheses, avoid made-up latency/cost/percentages and produce a practical coding-agent prompt. Use multiple questions for claims of general performance improvement.
-
-### E6 — close
-Update the spec, staging handoff, continuation prompt and docs/README.md after every material update. Record exact PR, merge SHA, test workflow IDs, staging deployment/version, live verification and next task. Distinguish CI, merge, deploy, smoke test and authenticated acceptance.
-
-## Documentation maintenance is mandatory
-
-After each material implementation/design/test/deployment/acceptance update:
-1. Update docs/STANDARD_SSC_MODEL_ARENA_ENGINEER_SPEC.md with status, decisions and a dated change-log entry.
-2. Update docs/STANDARD_SSC_MODEL_ARENA_STAGING_HANDOFF.md with verified current state and exact next action.
-3. Update this continuation prompt with the latest exact checkpoint and next task.
-4. Update docs/README.md when the index/status/starting point changes.
-5. Update tests, comments, migration/runbook documentation and release notes where behavior requires it.
-
-Do not let these documents contradict one another. State precisely what is proposed, implemented, merged, deployed and authenticated.
+- Run response includes an opaque saved ID and cannot expose unsaved candidate results as canonical.
+- Blind judge consumes D1 canonical evidence, not browser-supplied packet/question/scores; blind identity and score policy remain unchanged.
+- Engineer disabled for unjudged, failed, unsaved, tie, FreeModel win, malformed or missing evidence; enabled only for eligible saved Vertex win or saved FreeModel availability failure with usable Vertex output.
+- Engineer accepts only a saved run ID and always loads canonical record in D1.
+- Engineer report and coding-agent prompt are stored before success; retries/repeated requests do not generate uncontrolled duplicate reports.
+- Prompt injection in candidate text is treated as untrusted evidence.
+- All history/delete/report paths are admin-only, same-origin for mutations and staging-only.
+- Mobile layout is usable; copy prompt works or presents safe manual fallback.
+- CI green; staging-only migration/deployment verified; no production changes.
+- Report content differentiates observed facts and hypotheses and never invents performance metrics.
 
 ## Working instructions
 
-- The user wants the assistant to carry out repository work autonomously: inspect, implement, test, open PR, merge and verify isolated staging deployment without asking the user to run GitHub workflows or do routine engineering steps.
-- Do not ask for approval again for staging-safe implementation, tests, PR, merge or staging-only deploy already authorized.
-- Never make production changes.
-- Never expose secrets or request that the user paste credentials.
-- Do not give CLI steps to the user; any owner acceptance should use beginner-friendly browser instructions.
-- Keep changes small, reversible and test-led.
-- Do not repeat questions already answered in this prompt or repository docs.
-- If an external blocker exists, complete safe independent work and state exactly what remains.
+The owner has authorized autonomous repository implementation, test, PR creation, merge and staging-only deployment. Do not ask the owner to run routine GitHub workflows or provide already-present context. Do not provide terminal instructions. Keep the PR scoped and reversible. Use GitHub and Cloudflare connected tools for app operations; no production change is authorized.
 
-## First response in this new chat
-
-Acknowledge that the design documentation is in main and begin E0 repository/live-state revalidation. Do not ask the user to restate the feature. Continue autonomously.
+First inspect the current branch and continue with tests/PR.
