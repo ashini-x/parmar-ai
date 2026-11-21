@@ -39,11 +39,11 @@ The generic Telegram runtime should be copied independently from Parmar's SSC/Fa
 
 ## Standard SSC Model Arena — isolated staging
 
-**Current handoff:** [STANDARD_SSC_MODEL_ARENA_STAGING_HANDOFF.md](STANDARD_SSC_MODEL_ARENA_STAGING_HANDOFF.md). **Engineer specification:** [STANDARD_SSC_MODEL_ARENA_ENGINEER_SPEC.md](STANDARD_SSC_MODEL_ARENA_ENGINEER_SPEC.md). Arena Engineer E1–E5 is deployed to isolated staging Worker v15, with the dedicated D1 migration verified and login smoke passed. PR #412 is open to make the Engineer click visibly transition into an in-panel working state, add recovery for reopened running requests, and show actionable failure/retry feedback. Authenticated benchmark → judge → Engineer acceptance remains pending.
+**Current handoff:** [STANDARD_SSC_MODEL_ARENA_STAGING_HANDOFF.md](STANDARD_SSC_MODEL_ARENA_STAGING_HANDOFF.md). **Engineer specification:** [STANDARD_SSC_MODEL_ARENA_ENGINEER_SPEC.md](STANDARD_SSC_MODEL_ARENA_ENGINEER_SPEC.md). Arena Engineer E1–E5 and PR #412's progress/retry UX are deployed to isolated staging Worker v16. The dedicated D1 migration is verified, login smoke passed, and main Release validation passed. Authenticated benchmark → judge → Engineer acceptance remains pending.
 
-**Current implementation:** [STANDARD_SSC_MODEL_ARENA_ENGINEER_SPEC.md](STANDARD_SSC_MODEL_ARENA_ENGINEER_SPEC.md) is the canonical specification. PR #409 and recovery PR #410 are merged staging-only. The exact E1 migration is applied and ledger-verified in the dedicated Arena staging D1. Arena staging Worker v15 is deployed at 100% traffic and the admin login smoke passed. PR #412 is the active UI-feedback correction before authenticated benchmark/judge/Engineer/report acceptance.
+**Current implementation:** [STANDARD_SSC_MODEL_ARENA_ENGINEER_SPEC.md](STANDARD_SSC_MODEL_ARENA_ENGINEER_SPEC.md) is the canonical specification. PR #409 and recovery PR #410 are merged staging-only. The exact E1 migration is applied and ledger-verified in the dedicated Arena staging D1. Arena staging Worker v16 is deployed at 100% traffic and the admin login smoke passed. PR #412's active UI-feedback correction is merged and deployed.
 
-**New-chat prompt:** [STANDARD_SSC_MODEL_ARENA_CONTINUATION_PROMPT.md](STANDARD_SSC_MODEL_ARENA_CONTINUATION_PROMPT.md). Continue with PR #410's narrowly scoped pre-applied migration recovery, staging-only Worker deployment and authenticated acceptance. The E1 schema is already applied and ledger-verified in the dedicated staging D1.
+**New-chat prompt:** [STANDARD_SSC_MODEL_ARENA_CONTINUATION_PROMPT.md](STANDARD_SSC_MODEL_ARENA_CONTINUATION_PROMPT.md). PR #412 and its Worker v16 deployment are complete. Continue only with authenticated generation → blind judge → Engineer/report → reopen/copy/delete acceptance.
 
 ## BRVIN — current source of truth
 
