@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Env } from "../src/config/env";
-import { claimArenaEngineer } from "../src/ai/arena-persistence";
+import { claimArenaEngineer, failArenaEngineerReport } from "../src/ai/arena-persistence";
 
 const runId = "15b38702-753c-4a1d-bfc8-6e812625990d";
 
@@ -72,7 +72,45 @@ describe("Arena Engineer stale request recovery", () => {
     expect(db.batchSql[1]).toContain("status = 'failed'");
     expect(db.batchSql[1]).toContain("engineer_stale_recovered");
     expect(db.batchSql[1]).toContain("created_at < ?");
+  
+  it("persists safe latency and token diagnostics on an Engineer failure row", async () => {
+    const calls: Array<{ sql: string; values: unknown[] }> = [];
+    const db = {
+      prepare(sql: string) {
+        const statement = {
+          sql,
+          values: [] as unknown[],
+          bind(...values: unknown[]) { statement.values = values; return statement; },
+        };
+        return statement;
+      },
+      async batch(statements: Array<{ sql: string; values: unknown[] }>) {
+        calls.push(...statements.map((statement) => ({ sql: statement.sql, values: statement.values })));
+        return [
+          { success: true, meta: { changes: 1 } },
+          { success: true, meta: { changes: 1 } },
+        ];
+      },
+    };
+    const env = { ENVIRONMENT: "staging", DB: db } as unknown as Env;
+    await failArenaEngineerReport(env, {
+      id: "7c5cfa66-4d5a-4b8d-94c9-70f5c8ca0311",
+      runId,
+      errorCode: "engineer_output_truncated",
+      errorMessage: "Gemini reached the response-token limit.",
+      latencyMs: 56_650,
+      timings: { authenticationMs: 220, inferenceMs: 56_400, totalMs: 56_650 },
+      tokens: { promptTokens: 2_100, outputTokens: 8_192, thinkingTokens: 3_200, totalTokens: 10_292 },
+      estimatedCostUsd: 0.0123,
+      estimateBasis: "Test estimate only; not an invoice.",
+    });
+    expect(calls[0].sql).toContain("latency_ms");
+    expect(calls[0].sql).toContain("timings_json");
+    expect(calls[0].sql).toContain("tokens_json");
+    expect(calls[0].values).toContain(56_650);
+    expect(calls[0].values).toContain(JSON.stringify({ promptTokens: 2_100, outputTokens: 8_192, thinkingTokens: 3_200, totalTokens: 10_292 }));
   });
+});
 
   it("does not reclaim an active Engineer request", async () => {
     const row = arenaRunRow(new Date(Date.now() - 2 * 60_000).toISOString());
