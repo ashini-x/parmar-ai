@@ -607,7 +607,8 @@ export async function handleArenaEngineer(env: Env, request: Request): Promise<R
       throw new ArenaEngineerOutputError("engineer_output_invalid_json");
     }
     stage = "validation";
-    const validated = validateEngineerOutput(parsed);
+    const diagnosis = validateEngineerOutput(parsed);
+    const codingAgentPrompt = buildCodingAgentPrompt(run, diagnosis);
     const usage = usageTelemetry(data, env);
     const timings = {
       authenticationMs,
