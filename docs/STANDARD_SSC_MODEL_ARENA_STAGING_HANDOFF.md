@@ -1,6 +1,6 @@
 # Standard SSC Model Arena — Staging Handoff
 
-**Status:** PRs #409/#410 merged; E1–E5 deployed to Arena staging Worker v15; D1 migration verified; login smoke passed; authenticated feature acceptance pending  
+**Status:** PRs #409/#410 merged; E1–E5 deployed to Arena staging Worker v15; D1 migration verified; login smoke passed; PR #412 open for Engineer progress/retry feedback; authenticated feature acceptance pending  
 **Checkpoint:** 2026-11-22 IST  
 **Repository:** https://github.com/ashini-x/parmar-ai  
 **Environment:** Isolated Cloudflare staging Worker only
@@ -499,3 +499,17 @@ At the 2026-11-22 checkpoint, PR #409 and recovery PR #410 are merged; E1–E5 i
 - Live D1 read-back confirms `d1_migrations` row `0001_arena_engineer.sql` and tables `arena_runs`, `arena_engineer_reports`.
 - No production Worker, production D1, Telegram/student path, Queue or Durable Object was deployed or changed.
 - Full authenticated generation/judge/Engineer/report acceptance remains pending. Login smoke does not cover this.
+
+
+## 16. Engineer click feedback correction — 2026-11-22
+
+Owner reported that clicking **Engineer** did not make it clear whether the request had started or was still working. Source inspection confirmed that the handler set a busy flag and sent a synchronous request, but the Judge panel was redrawn with only a disabled control and the general status line was not sufficiently prominent.
+
+PR #412 (`https://github.com/ashini-x/parmar-ai/pull/412`) adds:
+- A visible in-panel progress card with spinner, accessible live status and explicit instruction to keep the current tab open until the saved report appears.
+- A clear message that the Engineer call is running in the current page; it is not a detached background job.
+- A refresh-saved-run path if the page is reopened while D1 still records the Engineer state as running.
+- An inline failure reason and an enabled Retry Engineer action after an error.
+- A regression test plus a precise staging-only path allowlist entry.
+
+PR CI, merge, staging deployment and real authenticated browser acceptance are pending. The backend, Gemini prompt/model/timeout, persistence schema, admin authentication and production Telegram/student path are unchanged.
