@@ -457,6 +457,9 @@ describe("Standard SSC Model Arena blind Gemini judge", () => {
       expect(judgeResponse.status).toBe(200);
       expect(body.persistence).toBe("saved");
       expect(judged.persistence).toBe("saved");
+      expect(judged.judge.mode).toBe("blind");
+      expect(judged.judge.winner).toBe("left");
+      expect(judged.judge.overallScores.left - judged.judge.overallScores.right).toBeGreaterThan(4);
       expect(judged.engineerEligible).toBe(true);
       expect(judgeRequest).not.toBeNull();
       const judge = judged.judge;
