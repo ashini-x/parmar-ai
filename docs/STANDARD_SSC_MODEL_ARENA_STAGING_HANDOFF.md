@@ -9,8 +9,9 @@ This is the authoritative Arena staging handoff. This checkpoint supersedes earl
 
 ## 1. Current status — 2026-11-22 implementation checkpoint
 
-Main was revalidated at E0:
-- Main SHA: `12ed70ddbfd69837b2d3de9b13e43f11786cd181` (PR #408 merge).
+Historical E0 baseline (not current main):
+- E0 main SHA before Arena Engineer: `12ed70ddbfd69837b2d3de9b13e43f11786cd181` (PR #408 merge).
+- Current main after PR #409: `b88dbff3d76e7007034a6c653d287d0bfd5227d1`.
 - PR #408 is merged; its documentation Release validation succeeded.
 - Implementation branch: `feat/arena-engineer-e0-e6`.
 - Current branch head before this documentation update: `1f111a7a90f701ca215312e5ec3a0e1eb33adad2`.
@@ -22,7 +23,7 @@ Main was revalidated at E0:
 
 | Area | Verified state |
 |---|---|
-| Main baseline | PR #408 merged; latest main SHA above |
+| Main baseline | PR #409 merged at `b88dbff3d76e7007034a6c653d287d0bfd5227d1` with `[staging-only]` subject |
 | Arena implementation | E1–E5 merged in PR #409; CI green; Worker deployment pending |
 | Arena Worker at latest recheck | `parmar-ai-arena-staging`, version 14, 100% traffic; PR #409 bundle not deployed yet |
 | Staging D1 at E0 | `parmar-ai-arena-staging`, ID `30df9bf6-e852-4f15-8fd7-43bd96cb1cdf`, APAC |
@@ -34,7 +35,7 @@ Main was revalidated at E0:
 | Engineer model | Branch configuration defaults `ARENA_ENGINEER_MODEL=gemini-3.8-flash`; separate request/prompt/budgets, but not a distinct stronger model |
 | Production impact | No production deployment/resource mutation. Main release classifier passed; production deploy jobs were skipped for PR #409. Shared Worker source has staging-guarded Arena handlers and production HTML stripping. |
 
-The following feature code is prepared on the branch, not yet live:
+The following feature code is merged into main but not live until the Arena Worker deployment succeeds:
 - `migrations/arena-staging/0001_arena_engineer.sql` creates `arena_runs` and `arena_engineer_reports`.
 - `wrangler.arena-staging.jsonc` configures `migrations_dir` only for the dedicated staging D1 `DB` binding.
 - The staging workflow validates the exact Worker, ENVIRONMENT, database name/ID and migration directory before applying migrations.
@@ -377,7 +378,7 @@ Do not mark the Arena fully accepted until both provider outputs and the require
 
 ## 9. New-chat continuation
 
-Use STANDARD_SSC_MODEL_ARENA_CONTINUATION_PROMPT.md as the copyable instruction for the next chat. At this checkpoint PR #409 is green and awaiting staging-only squash merge. After merge, verify the Arena staging migration/deployment and complete authenticated two-provider, judge and Engineer acceptance. Six runtime secret names (including FREEMODEL_API_KEY) were present at the E0 settings read; values were not retrieved and must not be exposed.
+Use STANDARD_SSC_MODEL_ARENA_CONTINUATION_PROMPT.md as the copyable instruction for the next chat. PR #409 is merged; the E1 staging migration is applied and ledger-verified. Continue with PR #410's pre-applied migration recovery workflow, deploy the Arena staging Worker, verify login smoke and then complete authenticated two-provider, judge and Engineer acceptance. Six runtime secret names (including FREEMODEL_API_KEY) were present at the E0 settings read; values were not retrieved and must not be exposed.
 
 
 ## 10. Current checkpoint — blind judge corrections and Arena Engineer next work (2026-11-21)
@@ -422,7 +423,7 @@ The staging Worker does have a dedicated D1 binding named DB:
 
 That binding does not mean Arena benchmark rows are persisted. The Engineer feature must add an explicitly isolated migration path and write only to this database. Do not mistake existing admin/other tables or a successful Worker deployment for Arena run persistence.
 
-### Arena Engineer — current implementation branch (not yet deployed)
+### Arena Engineer — merged in main; staging Worker deployment pending
 
 Read **docs/STANDARD_SSC_MODEL_ARENA_ENGINEER_SPEC.md** as the canonical detailed product and technical specification.
 
@@ -457,7 +458,7 @@ After every material implementation, design, schema, endpoint, prompt, test, PR,
 - Update docs/README.md when the entrypoint or status changes.
 - Keep all three documents synchronized. Distinguish proposed, implemented, merged, deployed and authenticated behavior.
 
-At the 2026-11-22 checkpoint, PR #409 contains E1–E5 implementation and tests; Release validation and M14 compatibility are green. PR merge, Arena staging migration/deployment and authenticated end-to-end feature acceptance remain pending.
+At the 2026-11-22 checkpoint, PR #409 is merged and E1–E5 implementation/tests are in main. Release validation and M14 compatibility passed. The E1 migration has been applied and ledger-verified in the dedicated staging D1. The Arena Worker deployment and authenticated end-to-end feature acceptance remain pending.
 
 ### PR #409 implementation CI checkpoint — 2026-11-22
 

@@ -43,7 +43,7 @@ The generic Telegram runtime should be copied independently from Parmar's SSC/Fa
 
 **Current implementation:** [STANDARD_SSC_MODEL_ARENA_ENGINEER_SPEC.md](STANDARD_SSC_MODEL_ARENA_ENGINEER_SPEC.md) is the canonical specification. PR #409 is merged as `[staging-only]` at `b88dbff3d76e7007034a6c653d287d0bfd5227d1`. The exact E1 migration is applied and ledger-verified in the dedicated Arena staging D1. The initial Arena Worker deploy was blocked by GitHub Actions D1 API permission code 7403; PR #410 adds a narrowly scoped pre-applied-migration recovery path before the staging-only Worker deploy. Authenticated feature acceptance remains pending.
 
-**New-chat prompt:** [STANDARD_SSC_MODEL_ARENA_CONTINUATION_PROMPT.md](STANDARD_SSC_MODEL_ARENA_CONTINUATION_PROMPT.md). Continue with PR #409 ready/merge using the required `[staging-only]` commit prefix, then staging-only migration/deploy and authenticated acceptance. Recheck live Cloudflare state; the E0 snapshot is explicitly dated.
+**New-chat prompt:** [STANDARD_SSC_MODEL_ARENA_CONTINUATION_PROMPT.md](STANDARD_SSC_MODEL_ARENA_CONTINUATION_PROMPT.md). Continue with PR #410's narrowly scoped pre-applied migration recovery, staging-only Worker deployment and authenticated acceptance. The E1 schema is already applied and ledger-verified in the dedicated staging D1.
 
 ## BRVIN — current source of truth
 
