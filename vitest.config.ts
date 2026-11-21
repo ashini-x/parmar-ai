@@ -17,7 +17,8 @@ export default defineConfig({
       "test/fatman-retrieval.test.ts",
       "test/fatman-admin-contract.node.test.ts",
       "test/fatman-admin.test.ts",
-      "test/brvin-admin-script.node.test.ts"
+      "test/brvin-admin-script.node.test.ts",
+      "test/arena-engineer-ui.node.test.ts"
     ]
   }
 });
