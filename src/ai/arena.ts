@@ -7,6 +7,14 @@ import {
   generateFreeModelAnswer,
   getFreeModelModels,
 } from "./freemodel";
+import {
+  claimArenaJudge,
+  isArenaRunId,
+  loadArenaRun,
+  releaseArenaJudgeClaim,
+  saveArenaJudge,
+  saveGeneratedArenaRun,
+} from "./arena-persistence";
 
 const MAX_ARENA_QUESTION_CHARS = 4_000;
 const MAX_ARENA_HISTORY_TURNS = 8;
@@ -737,6 +745,8 @@ export async function handleArenaModels(env: Env, forceRefresh = false): Promise
  * parallel, and returns the outputs without any D1, KV, DO, Queue or log writes.
  */
 export async function handleArenaRun(env: Env, request: Request): Promise<Response> {
+  if (env.ENVIRONMENT !== "staging") return json({ ok: false, error: "arena_staging_only" }, 404);
+  if (!env.DB) return json({ ok: false, error: "arena_staging_database_unavailable" }, 503);
   let body: ArenaRunBody;
   try {
     body = await request.json() as ArenaRunBody;
@@ -775,20 +785,24 @@ export async function handleArenaRun(env: Env, request: Request): Promise<Respon
       estimatedCostUsd: 0,
       estimateBasis: "No LLM call: same topic-clarification short circuit used by Telegram.",
     };
-    return json({
-      ok: true,
-      left: { ...noModelCall, topicClarification: true },
-      right: { ...noModelCall, topicClarification: true },
-      prompt: {
-        builder: "production buildUserPrompt()",
-        conversationTurns: recentConversation.length,
-        requestedQuizCount: standardPrompt.requestedQuizCount,
-        requiresVertexGoogleSearchGrounding: false,
-        topicClarification: true,
-        note: "Both sides use the same pre-generation topic clarification. No model was called.",
-      },
-      persistence: "stateless",
-    });
+    const left = { ...noModelCall, topicClarification: true };
+    const right = { ...noModelCall, topicClarification: true };
+    const prompt = {
+      builder: "production buildUserPrompt()",
+      conversationTurns: recentConversation.length,
+      requestedQuizCount: standardPrompt.requestedQuizCount,
+      requiresVertexGoogleSearchGrounding: false,
+      topicClarification: true,
+      note: "Both sides use the same pre-generation topic clarification. No model was called.",
+    };
+    try {
+      const runId = await saveGeneratedArenaRun(env, { question, recentConversation, targetModel, prompt, left, right });
+      return json({ ok: true, runId, left, right, prompt, persistence: "saved" });
+    } catch (error) {
+      const code = error instanceof Error && "code" in error ? String(error.code) : "arena_run_save_failed";
+      const status = error instanceof Error && "status" in error && typeof error.status === "number" ? error.status : 503;
+      return json({ ok: false, error: code }, status);
+    }
   }
 
   const [leftResult, rightResult] = await Promise.allSettled([
@@ -826,23 +840,25 @@ export async function handleArenaRun(env: Env, request: Request): Promise<Respon
       estimatedCostUsd: null,
     };
 
-  // Return both candidate generations immediately. Blind evaluation is a
-  // separate, explicit POST /admin/api/arena/judge action.
-  return json({
-    ok: true,
-    left,
-    right,
-    prompt: {
-      builder: "production buildUserPrompt()",
-      conversationTurns: recentConversation.length,
-      requestedQuizCount: standardPrompt.requestedQuizCount,
-      requiresVertexGoogleSearchGrounding: standardPrompt.requiresGrounding,
-      note: standardPrompt.requiresGrounding
-        ? "Both models receive identical prompt text. Vertex may additionally invoke its configured Google Search grounding; no equivalent FreeModel search tool is attached."
-        : "Both models receive identical production-built prompt text.",
-    },
-    persistence: "stateless",
-  });
+  // Persist canonical evidence before exposing a run ID to the browser.
+  const prompt = {
+    builder: "production buildUserPrompt()",
+    conversationTurns: recentConversation.length,
+    requestedQuizCount: standardPrompt.requestedQuizCount,
+    requiresVertexGoogleSearchGrounding: standardPrompt.requiresGrounding,
+    note: standardPrompt.requiresGrounding
+      ? "Both models receive identical prompt text. Vertex may additionally invoke its configured Google Search grounding; no equivalent FreeModel search tool is attached."
+      : "Both models receive identical production-built prompt text.",
+  };
+  try {
+    const runId = await saveGeneratedArenaRun(env, { question, recentConversation, targetModel, prompt, left, right });
+    return json({ ok: true, runId, left, right, prompt, persistence: "saved" });
+  } catch (error) {
+    const code = error instanceof Error && "code" in error ? String(error.code) : "arena_run_save_failed";
+    const status = error instanceof Error && "status" in error && typeof error.status === "number" ? error.status : 503;
+    // Never expose a browser-only result that could later be mistaken for canonical Engineer evidence.
+    return json({ ok: false, error: code, message: "The run could not be saved to the isolated staging Arena database." }, status);
+  }
 }
 
 
@@ -868,57 +884,49 @@ function isArenaJudgePacket(value: unknown): value is AnswerPacket {
 }
 
 /**
- * On-demand, stateless blind adjudication of two packets produced by
- * handleArenaRun. Rebuilds the trusted shared prompt on the server; accepts no
- * provider names, model metadata, latency, token usage or cost from the client.
+ * Durable blind adjudication. The request contains only the opaque run ID;
+ * every candidate, question and prompt field is reloaded from staging D1.
  */
 export async function handleArenaJudge(env: Env, request: Request): Promise<Response> {
-  let body: {
-    question?: unknown;
-    recentConversation?: unknown;
-    leftPacket?: unknown;
-    rightPacket?: unknown;
-  };
+  if (env.ENVIRONMENT !== "staging") return json({ ok: false, error: "arena_staging_only" }, 404);
+  if (!env.DB) return json({ ok: false, error: "arena_staging_database_unavailable" }, 503);
+
+  let body: { runId?: unknown };
   try {
     body = await request.json() as typeof body;
   } catch {
     return json({ ok: false, error: "invalid_json", message: "Request body must be valid JSON." }, 400);
   }
+  if (!isArenaRunId(body.runId)) {
+    return json({ ok: false, error: "arena_run_id_required", message: "Judge a saved Arena run by its run ID." }, 400);
+  }
+  const runId = body.runId;
+  const claim = await claimArenaJudge(env, runId);
+  if (claim === "missing") return json({ ok: false, error: "arena_run_not_found" }, 404);
+  if (claim === "busy") return json({ ok: false, error: "arena_judge_already_running", retryable: true }, 409);
 
-  const question = typeof body.question === "string" ? body.question.trim() : "";
-  if (!question) {
-    return json({ ok: false, error: "question_required", message: "The original Arena question is required for judging." }, 400);
-  }
-  const maxQuestionLength = Math.max(1, Number.parseInt(env.MAX_QUESTION_LENGTH ?? "", 10) || MAX_ARENA_QUESTION_CHARS);
-  if (question.length > Math.min(maxQuestionLength, MAX_ARENA_QUESTION_CHARS)) {
-    return json({ ok: false, error: "question_too_long", message: "The original question exceeds the supported 4,000-character limit." }, 400);
-  }
-
-  const leftPacket = body.leftPacket === null || body.leftPacket === undefined
-    ? null
-    : isArenaJudgePacket(body.leftPacket) ? body.leftPacket : undefined;
-  const rightPacket = body.rightPacket === null || body.rightPacket === undefined
-    ? null
-    : isArenaJudgePacket(body.rightPacket) ? body.rightPacket : undefined;
-  if (leftPacket === undefined || rightPacket === undefined) {
-    return json({
-      ok: false,
-      error: "invalid_answer_packet",
-      message: "Each candidate must be a valid generated AnswerPacket (or null when that generation failed).",
-    }, 400);
-  }
-  if (!leftPacket && !rightPacket) {
-    return json({
-      ok: false,
-      error: "no_candidate_packets",
-      message: "At least one generated AnswerPacket is required for judging.",
-    }, 400);
+  const run = await loadArenaRun(env, runId);
+  if (!run) return json({ ok: false, error: "arena_run_not_found" }, 404);
+  if (claim === "judged") {
+    return run.judge
+      ? json({ ok: run.judge.ok !== false, runId, judge: run.judge, persistence: "saved", engineerEligible: run.engineerEligible, reused: true })
+      : json({ ok: false, error: "arena_judge_record_missing" }, 409);
   }
 
-  const recentConversation = normalizeRecentConversation(body.recentConversation);
+  const leftPacket = run.left.ok === true
+    ? isArenaJudgePacket(run.left.packet) ? run.left.packet : null
+    : null;
+  const rightPacket = run.right.ok === true
+    ? isArenaJudgePacket(run.right.packet) ? run.right.packet : null
+    : null;
+  if ((run.left.ok === true && !leftPacket) || (run.right.ok === true && !rightPacket) || (!leftPacket && !rightPacket)) {
+    await releaseArenaJudgeClaim(env, runId);
+    return json({ ok: false, error: "arena_saved_evidence_invalid", message: "The saved run does not contain a valid judgeable AnswerPacket." }, 409);
+  }
+
+  const recentConversation = normalizeRecentConversation(run.recentConversation);
   const profileContext = createArenaProfileContext(recentConversation);
-  const standardPrompt = buildStandardArenaPrompt(env, question, profileContext);
-
+  const standardPrompt = buildStandardArenaPrompt(env, run.question, profileContext);
   const left = {
     ok: Boolean(leftPacket),
     ...(leftPacket ? { packet: leftPacket } : {}),
@@ -932,17 +940,31 @@ export async function handleArenaJudge(env: Env, request: Request): Promise<Resp
 
   const judge = await runGeminiArenaJudge(
     env,
-    question,
+    run.question,
     SYSTEM_INSTRUCTION,
     standardPrompt.prompt,
     recentConversation,
     left,
     right,
   );
-  const judgeOk = judge.ok !== false;
+  let engineerEligible = false;
+  try {
+    engineerEligible = await saveArenaJudge(env, runId, judge);
+  } catch {
+    await releaseArenaJudgeClaim(env, runId);
+    return json({
+      ok: false,
+      error: "arena_judge_persistence_failed",
+      message: "The judge finished, but its scorecard could not be confirmed in staging D1. Engineer remains disabled; retry the judge.",
+      persisted: false,
+      runId,
+    }, 503);
+  }
   return json({
-    ok: judgeOk,
+    ok: judge.ok !== false,
+    runId,
     judge,
-    persistence: "stateless",
+    persistence: "saved",
+    engineerEligible,
   });
 }
