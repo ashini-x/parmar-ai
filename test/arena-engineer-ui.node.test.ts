@@ -12,10 +12,11 @@ describe("Arena Engineer progress feedback", () => {
     expect(dashboardSource).toContain("aria-busy',arenaEngineerBusy?'true':'false'");
   });
 
-  it("provides a visible recovery path for a saved request after the page is reopened", () => {
-    expect(dashboardSource).toContain("Saved status: request still marked as running.");
+  it("provides refresh-only recovery for a request still inside the active window", () => {
+    expect(dashboardSource).toContain("The earlier request is inside the 15-minute recovery window.");
     expect(dashboardSource).toContain('id="arenaRefreshEngineerRunButton"');
     expect(dashboardSource).toContain("Refresh saved run");
+    expect(dashboardSource).toContain("do not start another request yet");
   });
 
 
