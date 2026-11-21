@@ -257,9 +257,12 @@ function validateEngineerOutput(value: unknown): {
   const quality = asRecord(parsed.answerQuality);
   const routing = asRecord(parsed.routingStrategy);
   const roadmap = Array.isArray(parsed.roadmap) ? parsed.roadmap.slice(0, 16) : [];
-  const codingAgentPrompt = boundedText(parsed.codingAgentPromptMarkdown, 60_000);
+  const codingAgentPrompt =
+    typeof parsed.codingAgentPromptMarkdown === "string"
+      ? parsed.codingAgentPromptMarkdown.trim()
+      : "";
   if (!summary || diagnosisItems.length === 0 || !speed || !quality || !routing ||
-      roadmap.length === 0 || codingAgentPrompt.length < 500) {
+      roadmap.length === 0 || codingAgentPrompt.length < 500 || codingAgentPrompt.length > 60_000) {
     throw new Error("malformed_output");
   }
   const normalizedDiagnosis = diagnosisItems.map((item) => {
