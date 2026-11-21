@@ -1,13 +1,13 @@
 # Standard SSC Model Arena — Arena Engineer specification
 
-**Status:** Approved direction; documentation complete; implementation not started  
-**Checkpoint:** 2026-11-21 IST  
+**Status:** Implementation branch prepared; CI/PR, merge, staging migration/deploy and authenticated live acceptance pending  
+**Checkpoint:** 2026-11-22 IST  
 **Repository:** ashini-x/parmar-ai  
 **Scope:** Isolated Model Arena staging Worker only  
 **Feature name:** Arena Engineer  
 **UI action:** Engineer
 
-This document is the detailed product and engineering specification for adding a separate Gemini-powered engineering analysis agent to the Standard SSC Model Arena. It describes future behavior, not shipped functionality. The current Arena remains stateless until the persistence work in this specification is implemented and accepted.
+This document is the authoritative product and engineering specification for Arena Engineer. The implementation is now present on branch `feat/arena-engineer-e0-e6` (latest verified branch checkpoint: `6b4d830d9ef53beedf837f3a203b4a0ecb979591` before documentation updates). It is not yet merged or deployed at this checkpoint. Do not describe branch code as live functionality until PR checks, merge, staging migration, staging deployment and acceptance are separately confirmed.
 
 ## 1. Purpose and intended outcome
 
@@ -75,25 +75,26 @@ The current judge reports a tie when weighted overall scores differ by 4 points 
 
 ## 4. Existing implementation facts to preserve
 
-At the 2026-11-21 checkpoint:
+At the 2026-11-22 implementation checkpoint, main remains at the E0 baseline while the implementation branch contains the changes below. These are branch facts, not deployed behavior:
 
-- Arena lives in the existing admin dashboard and uses the production Standard SSC prompt builder and shared AnswerPacket validation.
-- Vertex AI/Gemini is the baseline; FreeModel is the candidate.
-- Both candidate calls run in parallel and receive the same production-built user prompt. Vertex can additionally use configured Google Search grounding for eligible current-fact prompts; FreeModel has no equivalent search tool attached. Engineer must account for this benchmark asymmetry when relevant.
-- Candidate generation is POST /admin/api/arena/run. It returns provider results, prompt metadata and persistence: stateless.
-- Blind judging is a separate explicit POST /admin/api/arena/judge. It receives question, recent conversation and validated candidate packets, then returns the judge output with persistence: stateless.
-- The blind judge uses Gemini 3.8 Flash, HIGH thinking, a 60-second inference timeout after OAuth token acquisition and an 8,192 max output-token budget.
-- The blind rubric is fixed at accuracy 30%, relevance 20%, completeness 15%, SSC fit 15%, clarity 10%, and AnswerPacket/Telegram format 10%.
-- The blind judge randomizes Candidate A/B, excludes provider/model identity and candidate operational metrics from its prompt, and maps results back to Left/Right after scoring.
-- FreeModel output includes headline latency, model latency, router/failover latency, token metrics, model used and failover model details where available. Vertex provides its own latency, token, model and estimated-cost information.
-- Arena cost figures are estimates, not provider invoices.
-- The isolated Worker is parmar-ai-arena-staging, uses wrangler.arena-staging.jsonc and has a dedicated D1 binding named DB.
-- Dedicated staging D1: parmar-ai-arena-staging, ID 30df9bf6-e852-4f15-8fd7-43bd96cb1cdf.
-- The staging route guard exposes only /admin and /admin/* when ENVIRONMENT is staging.
-- Current Arena runs and judge results are not persisted to D1, KV, Durable Objects or Queues. Browser session turns and local votes/export are client-side.
-- PR #407 is merged and its isolated staging deployment was verified at Worker version 14 with 100% traffic. The new judge budget is deployed, but a successful real post-change scorecard has not yet been confirmed in the recorded handoff checkpoint.
+- Main at E0: `12ed70ddbfd69837b2d3de9b13e43f11786cd181`; PR #408 documentation was merged and its Release validation passed.
+- Branch: `feat/arena-engineer-e0-e6`; current pre-handoff head: `1f111a7a90f701ca215312e5ec3a0e1eb33adad2`.
+- PR #409 is open and mergeable. Release validation run `44941608109` and M14 compatibility run `44941608045` both passed. Cloudflare preview build `7b79bb2c-d6ce-44cb-830d-a5c0d89835ad` passed.
+- A staging-only migration exists at `migrations/arena-staging/0001_arena_engineer.sql`. Wrangler config sets `migrations_dir` only on the dedicated `DB` binding in `wrangler.arena-staging.jsonc`.
+- The path-filtered staging workflow validates the exact Worker name, `ENVIRONMENT=staging`, D1 name, D1 ID and migration directory before remote migration. It deploys only `parmar-ai-arena-staging`; workflow reordering and CI remain pending.
+- `src/ai/arena-persistence.ts` writes bounded benchmark runs, saved judge results, immutable report rows, history, deletion and retention cleanup. All persistence helpers fail closed unless `ENVIRONMENT === "staging"` and the configured D1 binding exists.
+- `POST /admin/api/arena/run` now saves both candidates before returning an opaque `runId`. Candidate result data is not returned as a canonical run when persistence fails.
+- `POST /admin/api/arena/judge` accepts only `runId`, reloads the question/context and packets from D1, retains the existing random A/B blind evaluation, and saves the judge result before returning `persistence: "saved"`.
+- Engineer activation is computed from the saved provider-side mapping and scores: Vertex/Left must win the blind result with a higher saved score, or FreeModel/Right must fail while Vertex returns a valid AnswerPacket and an availability-only result is saved. Ties, FreeModel wins, failed judges and unsaved results are ineligible.
+- `POST /admin/api/arena/engineer` accepts only `runId`, verifies the saved state/eligibility again, uses a separate Vertex/Gemini request and saves the structured diagnosis plus complete coding-agent prompt before returning.
+- The Engineer model setting is separate (`ARENA_ENGINEER_MODEL`) but currently defaults to the verified staging `GEMINI_MODEL=gemini-3.8-flash`. A different/stronger Gemini model was not verified; do not claim a distinct model or silently select one.
+- Current UI branch includes saved history, run detail/report reopening, confirmed deletion, Engineer eligibility state, report display, responsive layout and copyable prompt.
+- Engineer is strictly advisory/read-only; it does not call GitHub, run repository commands, edit code, create PRs or deploy.
+- The Worker runtime receives a curated, versioned architecture summary, not the complete GitHub working tree. The generated coding-agent prompt requires a repository-aware coding agent to inspect current files and verify every hypothesis.
+- The live staging Worker and D1 have not yet received this branch's migration or deployment. At E0 the live Worker was version 14 at 100%, D1 had 33 tables and no `arena_*` tables. The live Cloudflare settings reported `previews_enabled=true`, differing from the older handoff.
+- Secret binding names were inspected only; values were not retrieved. Do not infer that a live model request succeeds from secret-name presence or a deployment smoke check alone.
 
-Treat these facts as the starting point only. The next chat must re-inspect main, recent PRs/workflows and live Cloudflare state before coding.
+The preserved baseline behavior is unchanged: Vertex and FreeModel receive the shared production-built Standard SSC prompt; Vertex may additionally use configured Google Search grounding; the existing blind judge keeps Gemini 3.8 Flash/HIGH, the six rubric weights, randomized A/B and the 4-point tie rule.
 
 ## 5. Persistence design — required foundation
 
@@ -427,41 +428,43 @@ After every material update, including design decisions, schema changes, endpoin
 
 ## 14. Current status and decisions
 
-| Item | Status at 2026-11-21 |
+| Item | Status at 2026-11-22 |
 |---|---|
-| Product concept | Approved direction |
-| Feature name / button | Arena Engineer / Engineer |
-| Separate Gemini agent | Specified; not implemented |
-| Saved benchmark history | Required; not implemented |
-| D1 schema/migrations | Not implemented; E1 |
-| Judge result persistence | Not implemented; existing judge is stateless |
-| Engineer report persistence | Not implemented |
-| Engineer UI | Not implemented |
-| Coding-agent prompt generation | Specified; not implemented |
-| Acceptance tests | Specified; not implemented |
-| Production impact | Prohibited |
+| E0 — latest GitHub/Cloudflare revalidation | Complete |
+| E1 — staging-only schema and migration path | Implemented on branch; remote migration pending |
+| E1 — saved run persistence/history/delete/retention | Implemented on branch; typecheck/Vitest/Node CI passed |
+| E2 — D1-backed blind judge | Implemented on branch; typecheck/Vitest/Node CI passed |
+| E2 — original blind judge policy | Preserved; blind mapping/tie tests and full suite passed |
+| E3 — separate Gemini Engineer backend | Implemented on branch; live Vertex invocation not yet verified |
+| E3 — Engineer eligibility/prompt/report persistence | Implemented on branch; eligibility and D1-write failure tests passed |
+| E4 — responsive Engineer/history/report UI | Implemented on branch; browser acceptance pending |
+| E5 — automated safety/eligibility/persistence tests | Initial automated suite green; live benchmark matrix pending |
+| E6 — PR/merge/staging deploy | PR #409 open and mergeable; merge and staging deployment pending |
+| E6 — authenticated real staging run/judge/Engineer acceptance | Pending; secret values were not retrieved |
+| Production impact | No production deployment/resource mutation; shared Worker files contain staging-guarded routes/UI removal, and the reviewed staging-only release allowlist covers every PR path |
 
-### Confirmed design decisions
+### Confirmed implementation decisions
 
-- Keep the current blind judge separate and unchanged.
-- Engineer is a separate, explicit, on-demand Gemini call after a valid judge result is durably saved.
-- Persist canonical benchmark data on the server in isolated Arena staging D1.
-- Engineer consumes a saved run ID, not browser-supplied score/output JSON.
-- Enable Engineer only when Vertex beats FreeModel by weighted score, or FreeModel fails while Vertex supplies usable judgeable evidence.
-- Save the report and complete coding-agent prompt for later viewing/copying.
-- Engineer is advisory and read-only. It never writes code, opens PRs, changes secrets or deploys.
-- Use measured evidence; distinguish fact from hypothesis; make no fabricated performance promises.
-- Keep implementation, persistence, tests and deployment isolated from live Telegram/student production.
+- The existing blind judge prompt, randomized A/B selection, Gemini 3.8 Flash/HIGH request, 8,192-token output budget, 30/20/15/15/10/10 rubric and 4-point tie policy are unchanged.
+- Run and report persistence use only the staging Worker `DB` binding and an explicitly configured Arena-only migration directory.
+- Browser clients pass only an opaque run ID for judging and engineering. The server reloads all benchmark evidence and scores from staging D1.
+- Eligibility is enforced twice: UI uses the server response, and Engineer backend rechecks the persisted record plus an atomic claim.
+- Engineer model, timeout and output budget are separately configurable. The default model presently uses the already verified staging `gemini-3.8-flash` because no distinct stronger model has been verified in the staging project/location.
+- Engineer's generated prompt is advisory and instructs the coding agent to inspect current repository source, tests, AGENTS.md and deployment state before editing.
+- 90-day expiry and manual deletion are implemented in the staging persistence module. Cleanup is bounded and runs only in the staging history path.
+- PR merge, staging migration, staging deployment, login smoke, authenticated dashboard access, real generation, judge persistence and Engineer generation are separate acceptance gates.
 
-### Open implementation details to verify, not assume
+### Remaining items before closure
 
-- Exact D1 migration directory and Wrangler migration command after inspecting current repository conventions.
-- Best supported distinct Gemini model for Engineer in staging project/location.
-- Exact output schema and maximum prompt/report sizes after measuring representative AnswerPackets.
-- Whether v1 permits one report per run or immutable report history for each regeneration.
-- Final UI placement/history layout after inspecting the current dashboard.
-- Exact retention cleanup mechanism that remains bounded and does not require a production cron.
+- Release validation and M14 compatibility checks are green at branch head `1f111a7a90f701ca215312e5ec3a0e1eb33adad2`.
+- Mark PR #409 ready and squash-merge with commit subject beginning exactly `[staging-only] ` so the production deploy classifier honors the reviewed allowlist.
+- Verify the main-branch Arena staging deployment workflow applies the schema to the exact isolated D1 and deploys only the staging Worker.
+- Re-read Cloudflare D1 tables, Worker version/deployment and route configuration.
+- Complete authenticated browser acceptance for generation → persisted judge → Engineer → report copy/reopen → delete. The implementation must not weaken authentication to enable automation.
+- Update the exact PR, commit, workflow run IDs, Worker version and test outcome below after real verification.
 
 ## 15. Change log
 
-- **2026-11-21:** Initial detailed Arena Engineer specification approved as the next implementation workstream. Current Arena generation and judging remain stateless; no feature code has been written. Specification covers D1 persistence, post-judge eligibility, independent Gemini diagnosis, generated coding-agent prompt, staging-only safety and milestone-by-milestone documentation maintenance.
+- **2026-11-21:** Initial detailed Arena Engineer specification approved as the next implementation workstream. Current Arena generation and judging were stateless at that checkpoint.
+- **2026-11-22:** E0 revalidated main, PR #408, CI and live staging. E1–E5 implementation prepared on `feat/arena-engineer-e0-e6`: staging-only D1 migration/config guard, durable run and judge persistence, server-derived Engineer eligibility, separate on-demand Gemini analysis, saved reports/prompts, history/report UI and safety/eligibility/persistence-failure tests.
+- **2026-11-22:** PR #409 Release validation run `44941608109` passed TypeScript, the full Vitest suite, Node tests and all four Worker dry-runs; M14 compatibility run `44941608045` passed its test set and dry-run; Cloudflare preview build `7b79bb2c-d6ce-44cb-830d-a5c0d89835ad` passed. Production-scope classification passed; production deployment jobs were skipped. PR is open/mergeable and ready to merge using the required `[staging-only] ` squash subject; staging migration/deploy and authenticated feature acceptance remain pending. Specification covers D1 persistence, post-judge eligibility, independent Gemini diagnosis, generated coding-agent prompt, staging-only safety and milestone-by-milestone documentation maintenance.

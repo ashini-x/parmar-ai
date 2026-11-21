@@ -840,6 +840,7 @@ const HTML = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewp
 }
 
 .arena-judge-actions{display:flex;justify-content:center;margin-top:14px}.arena-judge-actions .btn{min-width:150px}
+.arena-history{margin-top:18px;padding:16px;border:1px solid #e2e7ef;border-radius:14px;background:#fff}.arena-history-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.arena-history-head h3{margin:0}.arena-history-list{display:grid;gap:8px;margin-top:12px}.arena-history-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:11px;border:1px solid #e5e7eb;border-radius:10px;min-width:0}.arena-history-question{font-size:13px;font-weight:750;overflow-wrap:anywhere}.arena-history-meta{font-size:11px;color:#6b7280;margin-top:4px}.arena-history-actions{display:flex;gap:6px;flex-wrap:wrap}.arena-history-actions .btn{font-size:11px;padding:7px 9px}.arena-engineer-actions{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:16px 0 4px}.arena-report{margin-top:14px;padding:16px;border:1px solid #dbe3ed;border-radius:13px;background:#fff}.arena-report h4{margin:15px 0 7px;font-size:13px}.arena-report p,.arena-report li{font-size:13px;line-height:1.65;overflow-wrap:anywhere}.arena-report ul{padding-left:20px}.arena-report-roadmap{display:grid;gap:9px}.arena-report-item{padding:12px;border:1px solid #e5e7eb;border-radius:10px}.arena-report-item strong{font-size:12px}.arena-report-item p{margin:5px 0}.arena-report-prompt{width:100%;min-height:330px;resize:vertical;padding:12px;border:1px solid #d1d5db;border-radius:10px;font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;background:#f8fafc;color:#111827;white-space:pre}.arena-report-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.arena-report-empty{padding:14px;color:#6b7280;font-size:12px}@media(max-width:620px){.arena-history{padding:12px}.arena-history-row{grid-template-columns:1fr}.arena-history-actions .btn{flex:1}.arena-report{padding:12px}.arena-report-head{align-items:flex-start;flex-direction:column}.arena-report-prompt{min-height:260px}}
 /* ARENA CSS END */
 </style></head><body><header class="top"><div class="topin"><div><div class="brand">परमार्थAI: Admin Control Center</div><div class="small" id="stamp">Loading admin snapshot…</div></div><div style="display:flex;gap:7px"><button class="btn alt" onclick="refreshAll()">Refresh</button><button class="btn alt" onclick="openTelegramTab()">Telegram</button><button class="btn alt" onclick="window.location.assign(&quot;/admin/brvin&quot;)">BRVIN</button><button class="btn alt" onclick="window.location.assign(&quot;/admin/fatman&quot;)">Fatman index</button><button class="btn alt" onclick="logout()">Sign out</button></div></div><nav class="nav"><button class="tab active" data-page="overview">Overview</button><button class="tab" data-page="users">Students</button><button class="tab" data-page="ai">AI & Costs</button><button class="tab" data-page="learning">Learning</button><button class="tab" data-page="activity">Activity</button><button class="tab" data-page="system">System</button><button class="tab" data-page="access">Access</button><button class="tab" data-page="audit">Audit</button><button class="tab" data-page="reports">Reports</button><button class="tab" data-page="telegram">Telegram</button><button class="tab" data-page="settings">Settings</button><button class="tab" data-page="arena">Model Arena</button></nav></header><main class="wrap">
 <section id="page-overview" class="page active"><div id="alerts"></div><div id="overviewCards" class="cards"></div><div class="grid2"><div class="card section"><h2>AI economics: today</h2><div id="aiSummary"></div></div><div class="card section"><h2>System status</h2><div id="statusSummary"></div></div></div><div class="grid2"><div class="card section"><h2>Top subjects: 30 days</h2><div id="topSubjects"></div></div><div class="card section"><h2>Top topics: 30 days</h2><div id="topTopics"></div></div></div><div class="grid3"><div class="card section"><h2>Daily quota usage</h2><div id="quotaDistribution"></div><p class="muted">Accepted questions per student today. Unlimited users are included in the 20+ bucket when they pass it.</p></div><div class="card section"><h2>Most active students today</h2><div id="topUsersToday"></div></div><div class="card section"><h2>Retention snapshot</h2><div id="retentionView"></div><p class="muted">D+N means students who joined on the cohort day and were active again today at that interval.</p></div></div><div class="card section"><h2>Live / recent activity</h2><div class="tablewrap"><table class="table"><thead><tr><th>Time</th><th>Student</th><th>Question</th><th>Topic</th><th>Status</th><th>Tokens</th><th>Est. cost</th></tr></thead><tbody id="overviewActivity"></tbody></table></div></div></section>
@@ -897,6 +898,15 @@ const HTML = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewp
       <div class="arena-judge-empty"><div class="arena-judge-eyebrow">ON-DEMAND BLIND REVIEW</div><h3>Review both generations first</h3><p>The judge is not called automatically. Once both candidate cards appear, press Judge Result to request a randomized, anonymous comparison.</p><button class="btn" id="arenaJudgeButton" type="button" disabled>Judge Result</button></div>
     </div>
   </section>
+  <section class="arena-history" aria-labelledby="arenaHistoryTitle">
+    <div class="arena-history-head"><div><h3 id="arenaHistoryTitle">Saved benchmark history</h3><p class="small">Runs, blind scorecards and completed Arena Engineer reports are stored in isolated staging D1.</p></div><button class="btn alt" id="arenaHistoryRefresh" type="button">Refresh history</button></div>
+    <div id="arenaHistoryList" class="arena-history-list"><div class="arena-report-empty">Loading saved runs when the Arena tab opens…</div></div>
+    <div class="arena-history-head" style="margin-top:10px"><span class="small" id="arenaHistoryPaging"></span><button class="btn alt" id="arenaHistoryMore" type="button" hidden>Load more</button></div>
+  </section>
+  <section class="arena-report" id="arenaReportView" hidden aria-live="polite">
+    <div class="arena-report-head"><div><div class="arena-judge-eyebrow">ARENA ENGINEER REPORT</div><h3 style="margin:4px 0">Engineering diagnosis</h3><div class="small" id="arenaReportMeta"></div></div><button class="btn alt" id="arenaReportClose" type="button">Close report</button></div>
+    <div id="arenaReportContent"></div>
+  </section>
   <p class="small arena-parity-note">Prompt parity: both candidates receive the same production-built student prompt. The Arena uses a neutral “SSC (not specified)” profile plus browser-session turns; it does not load a real student's saved profile. When you press Judge Result, the judge receives the question, shared production prompts, conversation and both AnswerPackets, but never provider/model identity, latency, token usage or cost. Candidate A/B order is randomized. No judging request is made when you only generate answers. Current-fact prompts may additionally invoke Vertex Google Search grounding for the Gemini candidate; FreeModel has no equivalent tool attached. The judge is a separate Gemini 3.8 Flash call, from the same model family as the Left baseline. Anonymity reduces explicit identity and position bias but cannot rule out same-family preference; each judge call also uses additional Vertex AI credits.</p>
 </div>
 </section>
@@ -904,7 +914,7 @@ const HTML = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewp
 <div class="footer">परमार्थAI Admin Control Center • Manual refresh on request • AI spend is an estimate, not the Google Cloud invoice. *30-day projection uses today&apos;s spend as a simple run-rate.</div></main>
 <script>
 const state={overview:null,activeUserId:null,userQuestionsPage:1,userQuestionsHasMore:false,userDetailRequestId:0,userListPage:1,userListHasMore:false,userSearchQuery:''};
-/* ARENA JS START */\nlet arenaConversation=[];let arenaCurrentRun=null;let arenaModelsLoaded=false;
+/* ARENA JS START */\nlet arenaConversation=[];let arenaCurrentRun=null;let arenaModelsLoaded=false;let arenaHistoryPage=1;let arenaHistoryHasMore=false;let arenaEngineerBusy=false;
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function fmtNum(v){return Number(v||0).toLocaleString('en-IN');}
 function fmtMoney(v){return '$'+Number(v||0).toFixed(4);}
@@ -1127,6 +1137,8 @@ function arenaRenderSide(sideName,side){const metricsId=sideName==='left'?'arena
 function arenaJudgeList(items,emptyText){const values=Array.isArray(items)?items:[];return values.length?'<ul>'+values.map(function(item){return '<li>'+arenaEscapeText(item)+'</li>';}).join('')+'</ul>':'<div class="small muted">'+arenaEscapeText(emptyText||'No specific points reported.')+'</div>';}
 function arenaJudgeButtonMarkup(label,disabled){return '<div class="arena-judge-actions"><button class="btn" type="button" id="arenaJudgeButton" '+(disabled?'disabled':'')+'>'+arenaEscapeText(label||'Judge Result')+'</button></div>';}
 function arenaAttachJudgeButton(){const button=document.getElementById('arenaJudgeButton');if(button)button.addEventListener('click',arenaJudgeResult);}
+function arenaEngineerActionMarkup(){if(!arenaCurrentRun||!arenaCurrentRun.engineerEligible)return '';if(arenaCurrentRun.engineerStatus==='completed')return '<div class="arena-engineer-actions"><button class="btn alt" type="button" id="arenaOpenReportButton">View Engineering Report</button></div>';return '<div class="arena-engineer-actions"><button class="btn" type="button" id="arenaEngineerButton" '+(arenaEngineerBusy||arenaCurrentRun.engineerStatus==='running'?'disabled':'')+'>'+(arenaCurrentRun.engineerStatus==='failed'?'Retry Engineer':'Engineer')+'</button><span class="small">Independent analysis runs only after the saved eligible judge result.</span></div>';}
+function arenaAttachEngineerButton(){const button=document.getElementById('arenaEngineerButton');if(button)button.addEventListener('click',arenaEngineer);const view=document.getElementById('arenaOpenReportButton');if(view)view.addEventListener('click',function(){if(arenaCurrentRun&&arenaCurrentRun.latestReport)arenaRenderEngineerReport(arenaCurrentRun.latestReport);});}
 function arenaRenderJudge(judge,pending,canJudge){
  const node=document.getElementById('arenaJudgeContent');
  const leftCard=document.getElementById('arenaLeftCard');
@@ -1182,7 +1194,9 @@ function arenaRenderJudge(judge,pending,canJudge){
  }
  if(Array.isArray(judge.decisiveFactors)&&judge.decisiveFactors.length)html+='<div class="arena-judge-section-title">Decisive factors</div><div class="arena-judge-note">'+arenaJudgeList(judge.decisiveFactors)+'</div>';
  if(judge.mode==='blind')html+='<div class="arena-judge-foot">Scoring weights: factual accuracy 30% · relevance 20% · completeness 15% · SSC fit 15% · clarity/language 10% · AnswerPacket and Telegram format 10%. A weighted gap of 4 points or less is recorded as a tie. Quiz answer keys and explanations are checked under accuracy and format. Judge token use and estimated additional Vertex cost are shown above; the estimate is not a Google Cloud invoice amount.</div>';
+ html+=arenaEngineerActionMarkup();
  node.innerHTML=html;
+ arenaAttachEngineerButton();
 }
 
 function arenaUpdateSessionInfo(){document.getElementById('arenaSessionInfo').textContent=arenaConversation.length+' previous turn'+(arenaConversation.length===1?'':'s')+' in this browser session';const follow=document.querySelector('[data-arena-preset="followup"]');if(follow)follow.disabled=arenaConversation.length===0;}
@@ -1211,7 +1225,8 @@ async function arenaRun(){
  try{
   const targetModel=document.getElementById('arenaModel').value||'auto';
   const data=await api('/admin/api/arena/run',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({question:question,recentConversation:recentConversation,targetModel:targetModel})});
-  arenaCurrentRun={createdAt:new Date().toISOString(),question:question,targetModel:targetModel,recentConversation:recentConversation,prompt:data.prompt,left:data.left,right:data.right,judge:null};
+  arenaCurrentRun={runId:data.runId,createdAt:new Date().toISOString(),question:question,targetModel:targetModel,recentConversation:recentConversation,prompt:data.prompt,left:data.left,right:data.right,judge:null,engineerEligible:false,engineerStatus:'idle',latestReport:null};
+  document.getElementById('arenaReportView').hidden=true;
   arenaRenderSide('left',data.left);arenaRenderSide('right',data.right);
   const leftOk=Boolean(data.left&&data.left.ok),rightOk=Boolean(data.right&&data.right.ok);
   arenaRenderJudge(null,false,leftOk||rightOk);
@@ -1220,6 +1235,7 @@ async function arenaRun(){
   arenaUpdateSessionInfo();
   const summary=leftOk&&rightOk?'Both candidates returned validated AnswerPackets.':leftOk||rightOk?'One candidate returned a validated AnswerPacket.':'Both candidate generations failed.';
   arenaSetStatus(summary+' Review the two cards, then press Judge Result when you want Gemini to evaluate them. '+(data.prompt&&data.prompt.requiresVertexGoogleSearchGrounding?'Vertex Google Search grounding may be active for the Gemini candidate; FreeModel has no equivalent tool attached.':'Both candidates received the same production prompt text.'),leftOk||rightOk?'good':'error');
+  arenaLoadHistory(1,false);
  }catch(error){
   arenaSetStatus('Arena generation failed: '+error.message,'error');
   arenaRenderJudge(null,false,false);
@@ -1233,33 +1249,112 @@ async function arenaJudgeResult(){
  const button=document.getElementById('arenaJudgeButton');
  if(button){button.disabled=true;button.textContent='Judging…';}
  arenaRenderJudge(null,true,true);
- arenaSetStatus('Sending the saved AnswerPackets to the protected Gemini 3.8 blind judge. No candidate generation will be repeated.');
+ arenaSetStatus('Sending only the saved run ID to the Gemini 3.8 blind judge. Candidate answers are loaded from staging D1 on the server.');
  try{
-  const data=await api('/admin/api/arena/judge',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({
-   question:run.question,
-   recentConversation:run.recentConversation||[],
-   leftPacket:run.left&&run.left.ok?run.left.packet:null,
-   rightPacket:run.right&&run.right.ok?run.right.packet:null
-  })});
+  const data=await api('/admin/api/arena/judge',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({runId:run.runId})});
   arenaCurrentRun.judge=data.judge||null;
+  arenaCurrentRun.engineerEligible=data.engineerEligible===true;
+  arenaCurrentRun.engineerStatus='idle';
   arenaRenderJudge(data.judge,false,!data.ok);
-  arenaSetStatus(data.judge&&data.judge.mode==='blind'?'Gemini completed the requested blind scorecard.':data.judge&&data.judge.mode==='availability_only'?'Only one generation was available; this is an availability result, not a content-quality comparison.':data.judge&&data.judge.mode==='not_needed'?'Both candidates used the shared topic clarification; no model call was needed.':'The blind judge did not return a verdict.',data.ok?'good':'error');
+  arenaSetStatus(data.judge&&data.judge.mode==='blind'?'Gemini completed and saved the blind scorecard.':data.judge&&data.judge.mode==='availability_only'?'The saved result is an availability win, not a content-quality comparison.':data.judge&&data.judge.mode==='not_needed'?'Both candidates used the shared topic clarification; Engineer is not available.':'The blind judge did not return a saved verdict.',data.ok?'good':'error');
+  arenaLoadHistory(1,false);
  }catch(error){
-  arenaSetStatus('Blind judge request failed: '+error.message,'error');
+  arenaCurrentRun.engineerEligible=false;
+  arenaSetStatus('Blind judge failed or could not be saved: '+error.message,'error');
   arenaRenderJudge({ok:false,mode:'unavailable',errorMessage:error.message},false,true);
  }
 }
-function arenaExport(){if(!arenaCurrentRun){arenaSetStatus('Run a comparison before exporting its result.','error');return;}const payload={schemaVersion:2,exportedAt:new Date().toISOString(),scope:'Staging-only Standard SSC Model Arena run; on-demand blind Gemini judge; no backend/D1 persistence',run:arenaCurrentRun};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='parmar-ai-model-arena-result.json';document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);}
-function arenaNewSession(){arenaConversation=[];arenaCurrentRun=null;arenaUpdateSessionInfo();document.getElementById('arenaQuestion').value='';document.getElementById('arenaLeftMetrics').innerHTML='';document.getElementById('arenaRightMetrics').innerHTML='';document.getElementById('arenaLeftPreview').innerHTML='<span class="muted">Run a question to see the Vertex response.</span>';document.getElementById('arenaRightPreview').innerHTML='<span class="muted">Run a question to see the FreeModel response.</span>';document.getElementById('arenaLeftRaw').textContent='No response yet.';document.getElementById('arenaRightRaw').textContent='No response yet.';document.getElementById('arenaLeftCard').classList.remove('winner','loser');document.getElementById('arenaRightCard').classList.remove('winner','loser');arenaRenderJudge(null,false,false);arenaSetStatus('New browser session started. Previous conversation turns were cleared.');}
+function arenaReportList(items){const list=Array.isArray(items)?items:[];return list.length?'<ul>'+list.map(function(item){return '<li>'+arenaEscapeText(item)+'</li>';}).join('')+'</ul>':'<p class="small muted">No additional recommendations recorded.</p>';}
+function arenaRenderEngineerReport(report){
+ if(!report||report.status!=='completed'||!report.diagnosis){arenaSetStatus('No completed saved Arena Engineer report is available.','error');return;}
+ const d=report.diagnosis||{},speed=d.speedEngineering||{},quality=d.answerQuality||{},routing=d.routingStrategy||{},roadmap=Array.isArray(d.roadmap)?d.roadmap:[];
+ document.getElementById('arenaReportMeta').textContent='Report '+report.id+' · '+(report.model||'Gemini')+' · '+(report.latencyMs===null?'Timing unavailable':fmtNum(report.latencyMs)+' ms')+' · Estimated cost '+(report.estimatedCostUsd===null?'unavailable':arenaFormatMoney(report.estimatedCostUsd));
+ let html='<h4>Executive summary</h4><p>'+arenaEscapeText(d.summary||'No summary supplied.')+'</p>';
+ html+='<h4>Evidence-based diagnosis</h4>'+((d.diagnosis||[]).map(function(item){return '<div class="arena-report-item"><strong>'+arenaEscapeText(item.finding)+' · '+arenaEscapeText(item.kind)+' · confidence '+arenaEscapeText(item.confidence)+'</strong><p>'+arenaEscapeText(item.evidence)+'</p><p>'+arenaEscapeText(item.explanation)+'</p></div>';}).join('')||'<p class="small muted">No diagnosis findings.</p>');
+ html+='<h4>Speed and latency engineering</h4><p><b>Measured:</b></p>'+arenaReportList(speed.measuredFindings)+'<p><b>Missing instrumentation:</b></p>'+arenaReportList(speed.missingInstrumentation)+'<p><b>Recommendations:</b></p>'+arenaReportList(speed.recommendations);
+ html+='<h4>Answer quality and SSC fit</h4>'+arenaReportList(quality.measuredFindings)+'<p><b>Recommendations:</b></p>'+arenaReportList(quality.recommendations);
+ html+='<h4>Model selection and routing</h4><p>'+arenaEscapeText(routing.assessment||'No routing assessment.')+'</p>'+arenaReportList(routing.recommendations);
+ html+='<h4>Architecture opportunities</h4>'+arenaReportList(d.architectureOpportunities);
+ html+='<h4>Prioritized improvement roadmap</h4><div class="arena-report-roadmap">'+roadmap.map(function(item){return '<article class="arena-report-item"><strong>'+arenaEscapeText(item.priority)+' · '+arenaEscapeText(item.problem)+'</strong><p><b>Evidence:</b> '+arenaEscapeText(item.evidence)+' ('+arenaEscapeText(item.evidenceKind)+', '+arenaEscapeText(item.confidence)+' confidence)</p><p><b>Proposed fix:</b> '+arenaEscapeText(item.proposedFix)+'</p><p><b>Subsystem:</b> '+arenaEscapeText(item.affectedSubsystem)+' · <b>Effort:</b> '+arenaEscapeText(item.effort)+'</p><p><b>Expected benefit:</b> '+arenaEscapeText(item.expectedBenefit)+'</p><p><b>Trade-offs:</b> '+arenaEscapeText(item.tradeoffs)+'</p><p><b>Risk:</b> '+arenaEscapeText(item.regressionSecurityRisk)+'</p><p><b>Acceptance test:</b> '+arenaEscapeText(item.acceptanceTest)+'</p></article>';}).join('')+'</div>';
+ html+='<div class="arena-report-head"><h4>Coding-Agent Implementation Prompt</h4><button class="btn" type="button" id="arenaCopyEngineerPrompt">Copy complete prompt</button></div><textarea class="arena-report-prompt" id="arenaEngineerPrompt" readonly spellcheck="false">'+arenaEscapeText(report.codingAgentPrompt||'')+'</textarea>';
+ document.getElementById('arenaReportContent').innerHTML=html;
+ document.getElementById('arenaReportView').hidden=false;
+ document.getElementById('arenaCopyEngineerPrompt').addEventListener('click',async function(){const value=document.getElementById('arenaEngineerPrompt').value;try{await navigator.clipboard.writeText(value);arenaSetStatus('Complete coding-agent prompt copied.','good');}catch(error){arenaSetStatus('Clipboard permission was unavailable. Select the prompt text and copy it manually.','error');}});
+ document.getElementById('arenaReportView').scrollIntoView({behavior:'smooth',block:'start'});
+}
+async function arenaEngineer(){
+ if(!arenaCurrentRun||!arenaCurrentRun.runId||!arenaCurrentRun.engineerEligible||arenaEngineerBusy)return;
+ arenaEngineerBusy=true;arenaCurrentRun.engineerStatus='running';arenaRenderJudge(arenaCurrentRun.judge,false,false);
+ arenaSetStatus('Arena Engineer is analysing the canonical saved run and blind scorecard. It cannot edit code or deploy.','');
+ try{
+  const result=await api('/admin/api/arena/engineer',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({runId:arenaCurrentRun.runId})});
+  arenaCurrentRun.engineerStatus='completed';arenaCurrentRun.latestReport=result.report;
+  arenaRenderEngineerReport(result.report);arenaRenderJudge(arenaCurrentRun.judge,false,false);
+  arenaSetStatus('Arena Engineer report and complete coding-agent prompt are saved.','good');
+  arenaLoadHistory(1,false);
+ }catch(error){
+  arenaCurrentRun.engineerStatus='failed';arenaSetStatus('Arena Engineer failed: '+error.message+'. The saved judge result remains intact; retry is available.','error');
+  arenaRenderJudge(arenaCurrentRun.judge,false,false);
+ }finally{arenaEngineerBusy=false;arenaRenderJudge(arenaCurrentRun.judge,false,false);}
+}
+function arenaRenderHistory(runs,append){
+ const node=document.getElementById('arenaHistoryList');const values=Array.isArray(runs)?runs:[];
+ const html=values.map(function(run){
+  const state=run.state==='judged'?'Judged':run.state==='judge_failed'?'Judge failed':'Generated';
+  const verdict=run.judgeWinner==='left'?'Vertex wins':run.judgeWinner==='right'?'FreeModel wins':run.judgeWinner==='tie'?'Tie':'Not judged';
+  return '<div class="arena-history-row"><div><div class="arena-history-question">'+arenaEscapeText(run.question)+'</div><div class="arena-history-meta">'+arenaEscapeText(new Date(run.createdAt).toLocaleString())+' · '+arenaEscapeText(state)+' · '+arenaEscapeText(verdict)+(run.engineerEligible?' · Engineer eligible':'')+'</div></div><div class="arena-history-actions"><button class="btn alt" type="button" data-arena-open="'+arenaEscapeText(run.id)+'">Open</button><button class="btn alt" type="button" data-arena-delete="'+arenaEscapeText(run.id)+'">Delete</button></div></div>';
+ }).join('');
+ if(append)node.insertAdjacentHTML('beforeend',html);else node.innerHTML=html||'<div class="arena-report-empty">No saved benchmark runs yet.</div>';
+ node.querySelectorAll('[data-arena-open]').forEach(function(button){if(button.dataset.bound)return;button.dataset.bound='1';button.addEventListener('click',function(){arenaViewSavedRun(button.getAttribute('data-arena-open'));});});
+ node.querySelectorAll('[data-arena-delete]').forEach(function(button){if(button.dataset.bound)return;button.dataset.bound='1';button.addEventListener('click',function(){arenaDeleteSavedRun(button.getAttribute('data-arena-delete'));});});
+}
+async function arenaLoadHistory(page,append){
+ const currentPage=page||1;
+ try{
+  const data=await api('/admin/api/arena/runs?page='+currentPage+'&limit=20');
+  arenaHistoryPage=currentPage;arenaHistoryHasMore=Boolean(data.hasMore);
+  arenaRenderHistory(data.runs,Boolean(append));
+  document.getElementById('arenaHistoryPaging').textContent=(data.runs||[]).length+' saved run(s) · page '+currentPage;
+  document.getElementById('arenaHistoryMore').hidden=!arenaHistoryHasMore;
+ }catch(error){document.getElementById('arenaHistoryList').innerHTML='<div class="arena-report-empty">Saved history unavailable: '+arenaEscapeText(error.message)+'</div>';}
+}
+async function arenaViewSavedRun(runId){
+ try{
+  const data=await api('/admin/api/arena/runs/'+encodeURIComponent(runId));
+  const run=data.run;
+  arenaCurrentRun={runId:run.id,createdAt:run.createdAt,question:run.question,targetModel:run.targetModel,recentConversation:run.recentConversation||[],prompt:run.prompt,left:run.left,right:run.right,judge:run.judge,engineerEligible:Boolean(run.engineerEligible),engineerStatus:run.engineerStatus,latestReport:(data.reports||[]).find(function(r){return r.status==='completed';})||null};
+  arenaConversation=(run.recentConversation||[]).slice();
+  document.getElementById('arenaQuestion').value=run.question;
+  arenaRenderSide('left',run.left);arenaRenderSide('right',run.right);
+  arenaRenderJudge(run.judge,false,run.state!=='judged');
+  if(arenaCurrentRun.latestReport)arenaRenderEngineerReport(arenaCurrentRun.latestReport);
+  else document.getElementById('arenaReportView').hidden=true;
+  arenaSetStatus('Loaded the canonical saved run '+run.id+' from staging D1.','good');
+  arenaUpdateSessionInfo();
+ }catch(error){arenaSetStatus('Could not open saved run: '+error.message,'error');}
+}
+async function arenaDeleteSavedRun(runId){
+ if(!window.confirm('Delete this saved Arena run and all of its Engineer reports? This cannot be undone.'))return;
+ try{
+  await api('/admin/api/arena/runs/'+encodeURIComponent(runId),{method:'DELETE',headers:{'content-type':'application/json'},body:'{}'});
+  if(arenaCurrentRun&&arenaCurrentRun.runId===runId){arenaCurrentRun=null;document.getElementById('arenaReportView').hidden=true;arenaRenderJudge(null,false,false);}
+  arenaSetStatus('Saved run and all associated Engineer reports deleted.','good');await arenaLoadHistory(1,false);
+ }catch(error){arenaSetStatus('Could not delete saved run: '+error.message,'error');}
+}
+function arenaExport(){if(!arenaCurrentRun){arenaSetStatus('Run a comparison before exporting its result.','error');return;}const payload={schemaVersion:2,exportedAt:new Date().toISOString(),scope:'Staging-only Standard SSC Model Arena run; canonical run and judge result persisted in isolated staging D1; on-demand blind Gemini judge',run:arenaCurrentRun};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='parmar-ai-model-arena-result.json';document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);}
+function arenaNewSession(){arenaConversation=[];arenaCurrentRun=null;arenaUpdateSessionInfo();document.getElementById('arenaQuestion').value='';document.getElementById('arenaLeftMetrics').innerHTML='';document.getElementById('arenaRightMetrics').innerHTML='';document.getElementById('arenaLeftPreview').innerHTML='<span class="muted">Run a question to see the Vertex response.</span>';document.getElementById('arenaRightPreview').innerHTML='<span class="muted">Run a question to see the FreeModel response.</span>';document.getElementById('arenaLeftRaw').textContent='No response yet.';document.getElementById('arenaRightRaw').textContent='No response yet.';document.getElementById('arenaLeftCard').classList.remove('winner','loser');document.getElementById('arenaRightCard').classList.remove('winner','loser');document.getElementById('arenaReportView').hidden=true;arenaRenderJudge(null,false,false);arenaSetStatus('New browser session started. Previous conversation turns were cleared; saved benchmark history remains available.');}
 document.querySelectorAll('.arena-preset').forEach(function(button){button.addEventListener('click',function(){const presets={fact:'Which river is known as the Sorrow of Bihar?',comparison:'Differentiate between Fundamental Rights and Directive Principles of State Policy.',followup:'isko simple mein samjhao',quiz:'Generate 3 independent SSC MCQs on the Indian Constitution.',identity:'Who are you?',scope:'Write a Python program to sort a list of numbers.'};const value=presets[button.dataset.arenaPreset];if(value)document.getElementById('arenaQuestion').value=value;document.getElementById('arenaQuestion').focus();});});
 document.getElementById('arenaRun').addEventListener('click',arenaRun);
 document.getElementById('arenaNewSession').addEventListener('click',arenaNewSession);
 document.getElementById('arenaRefreshModels').addEventListener('click',function(){arenaLoadModels(true);});
 document.getElementById('arenaResetCooldowns').addEventListener('click',arenaResetCooldowns);
 document.getElementById('arenaExport').addEventListener('click',arenaExport);
+document.getElementById('arenaHistoryRefresh').addEventListener('click',function(){arenaLoadHistory(1,false);});
+document.getElementById('arenaHistoryMore').addEventListener('click',function(){arenaLoadHistory(arenaHistoryPage+1,true);});
+document.getElementById('arenaReportClose').addEventListener('click',function(){document.getElementById('arenaReportView').hidden=true;});
 arenaUpdateSessionInfo();
 /* ARENA JS END */
 
-document.querySelectorAll('.tab').forEach(t=>t.onclick=async()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));t.classList.add('active');document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));document.getElementById('page-'+t.dataset.page).classList.add('active');const p=t.dataset.page;if(p==='users')await loadUsers();if(p==='ai')await loadAi();if(p==='learning')await loadLearning();if(p==='activity')await loadActivity();if(p==='system')await loadSystem();if(p==='access')await loadAccess();if(p==='audit')await loadAudit();if(p==='telegram')await loadTelegram();if(p==='settings')await loadSystem();if(p==='arena')await arenaLoadModels(false);});
+document.querySelectorAll('.tab').forEach(t=>t.onclick=async()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));t.classList.add('active');document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));document.getElementById('page-'+t.dataset.page).classList.add('active');const p=t.dataset.page;if(p==='users')await loadUsers();if(p==='ai')await loadAi();if(p==='learning')await loadLearning();if(p==='activity')await loadActivity();if(p==='system')await loadSystem();if(p==='access')await loadAccess();if(p==='audit')await loadAudit();if(p==='telegram')await loadTelegram();if(p==='settings')await loadSystem();if(p==='arena'){await arenaLoadModels(false);await arenaLoadHistory(1,false);}});
 refreshAll();
 </script></body></html>`;

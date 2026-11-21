@@ -7,6 +7,8 @@ import type {
 
 import { generateGeminiAnswer, GeminiError, isLikelyMcqTopicReply, isMcqRequest, parseRequestedMcqCount, type PartialAnswerHandler } from "./ai/gemini";
 import { handleArenaModels, handleArenaRun, handleArenaJudge } from "./ai/arena";
+import { handleArenaEngineer } from "./ai/arena-engineer";
+import { handleArenaHistory, handleArenaRunDelete, handleArenaRunDetail } from "./ai/arena-history";
 import { resetFreeModelCooldowns } from "./ai/freemodel";
 import { getGoogleAccessToken } from "./auth/google";
 import type { AnswerPacket, Env, ProfileContext, QuestionJob, StudentProfile, ConversationTurn, QuizItem } from "./config/env";
@@ -3298,8 +3300,8 @@ const worker = {
             return uploadFatmanPage(env, request, pageNumber);
           }
         }
-        // Model Arena is a staging-only, stateless shadow evaluator. The
-        // main production Worker must never invoke external candidate models.
+        // Model Arena is a staging-only benchmark and analysis surface.
+        // All Arena writes are restricted to the dedicated staging D1 binding.
         if (adminApiPath === "/admin/api/arena/models" && request.method === "GET") {
           if (env.ENVIRONMENT !== "staging") {
             return withRequestId(json({ ok: false, error: "arena_staging_only" }, 404), requestId);
@@ -3336,6 +3338,40 @@ const worker = {
             return withRequestId(json({ ok: false, error: "csrf_origin_rejected" }, 403), requestId);
           }
           return withRequestId(await handleArenaRun(env, request), requestId);
+        }
+        if (adminApiPath === "/admin/api/arena/runs" && request.method === "GET") {
+          if (env.ENVIRONMENT !== "staging") {
+            return withRequestId(json({ ok: false, error: "arena_staging_only" }, 404), requestId);
+          }
+          return withRequestId(await handleArenaHistory(env, url), requestId);
+        }
+        const arenaRunSuffix = adminApiPath.startsWith("/admin/api/arena/runs/")
+          ? adminApiPath.slice("/admin/api/arena/runs/".length)
+          : "";
+        const arenaRunMatch = arenaRunSuffix && /^[a-f0-9-]+$/i.test(arenaRunSuffix) ? arenaRunSuffix : null;
+        if (arenaRunMatch && request.method === "GET") {
+          if (env.ENVIRONMENT !== "staging") {
+            return withRequestId(json({ ok: false, error: "arena_staging_only" }, 404), requestId);
+          }
+          return withRequestId(await handleArenaRunDetail(env, arenaRunMatch), requestId);
+        }
+        if (arenaRunMatch && request.method === "DELETE") {
+          if (env.ENVIRONMENT !== "staging") {
+            return withRequestId(json({ ok: false, error: "arena_staging_only" }, 404), requestId);
+          }
+          if (!isSameOriginAdminRequest(request, url.origin)) {
+            return withRequestId(json({ ok: false, error: "csrf_origin_rejected" }, 403), requestId);
+          }
+          return withRequestId(await handleArenaRunDelete(env, arenaRunMatch), requestId);
+        }
+        if (adminApiPath === "/admin/api/arena/engineer" && request.method === "POST") {
+          if (env.ENVIRONMENT !== "staging") {
+            return withRequestId(json({ ok: false, error: "arena_staging_only" }, 404), requestId);
+          }
+          if (!isSameOriginAdminRequest(request, url.origin)) {
+            return withRequestId(json({ ok: false, error: "csrf_origin_rejected" }, 403), requestId);
+          }
+          return withRequestId(await handleArenaEngineer(env, request), requestId);
         }
         if (adminApiPath === "/admin/api/telegram" && request.method === "GET") return adminTelegram(env);
         if (adminApiPath === "/admin/api/overview" && request.method === "GET") return adminOverview(env);

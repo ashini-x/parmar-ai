@@ -36,13 +36,17 @@
     "AI_CACHED_INPUT_USD_PER_MILLION": "0.075",
     "AI_OUTPUT_USD_PER_MILLION": "3.75",
     "ADMIN_DASHBOARD_USER": "arena-admin",
-    "FREEMODEL_PRIMARY_MODEL": "claude-sonnet-5-5"
+    "FREEMODEL_PRIMARY_MODEL": "claude-sonnet-5-5",
+    "ARENA_ENGINEER_MODEL": "gemini-3.8-flash",
+    "ARENA_ENGINEER_TIMEOUT_MS": "90000",
+    "ARENA_ENGINEER_MAX_OUTPUT_TOKENS": "8192"
   },
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "parmar-ai-arena-staging",
-      "database_id": "30df9bf6-e852-4f15-8fd7-43bd96cb1cdf"
+      "database_id": "30df9bf6-e852-4f15-8fd7-43bd96cb1cdf",
+      "migrations_dir": "migrations/arena-staging"
     }
   ]
 }

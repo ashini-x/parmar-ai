@@ -10,6 +10,104 @@ afterEach(() => {
   resetFreeModelStateForTests();
 });
 
+function createMemoryArenaDb(): NonNullable<Env["DB"]> {
+  const rows = new Map<string, Record<string, unknown>>();
+  const db = {
+    prepare(sql: string) {
+      let args: unknown[] = [];
+      const statement = {
+        bind(...values: unknown[]) {
+          args = values;
+          return statement;
+        },
+        async run() {
+          let changes = 0;
+          if (sql.startsWith("INSERT INTO arena_runs")) {
+            const [id, version, createdAt, updatedAt, expiresAt, question, recent, target, prompt, left, right] = args;
+            rows.set(String(id), {
+              id,
+              environment: "staging",
+              schema_version: version,
+              created_at: createdAt,
+              updated_at: updatedAt,
+              expires_at: expiresAt,
+              question,
+              recent_conversation_json: recent,
+              target_model: target,
+              prompt_metadata_json: prompt,
+              left_result_json: left,
+              right_result_json: right,
+              state: "generated",
+              judge_status: "idle",
+              judge_started_at: null,
+              judge_json: null,
+              judge_mode: null,
+              judge_winner: null,
+              left_score: null,
+              right_score: null,
+              engineer_eligible: 0,
+              engineer_status: "idle",
+              engineer_started_at: null,
+            });
+            changes = 1;
+          } else if (sql.startsWith("UPDATE arena_runs SET judge_status = 'running'")) {
+            const [startedAt, updatedAt, id] = args;
+            const row = rows.get(String(id));
+            if (row && (row.state === "generated" || row.state === "judge_failed") &&
+                (row.judge_status === "idle" || row.judge_status === "failed")) {
+              row.judge_status = "running";
+              row.judge_started_at = startedAt;
+              row.updated_at = updatedAt;
+              changes = 1;
+            }
+          } else if (sql.startsWith("UPDATE arena_runs SET state = ?")) {
+            const [state, judgeStatus, judgeJson, mode, winner, leftScore, rightScore, eligible, updatedAt, id] = args;
+            const row = rows.get(String(id));
+            if (row && row.judge_status === "running") {
+              Object.assign(row, {
+                state,
+                judge_status: judgeStatus,
+                judge_started_at: null,
+                judge_json: judgeJson,
+                judge_mode: mode,
+                judge_winner: winner,
+                left_score: leftScore,
+                right_score: rightScore,
+                engineer_eligible: eligible,
+                updated_at: updatedAt,
+              });
+              changes = 1;
+            }
+          } else if (sql.startsWith("UPDATE arena_runs SET judge_status = 'failed'")) {
+            const [updatedAt, id] = args;
+            const row = rows.get(String(id));
+            if (row && row.judge_status === "running") {
+              row.judge_status = "failed";
+              row.judge_started_at = null;
+              row.updated_at = updatedAt;
+              changes = 1;
+            }
+          }
+          return { success: true, meta: { changes } };
+        },
+        async first<T>() {
+          if (!sql.startsWith("SELECT * FROM arena_runs")) return null;
+          const row = rows.get(String(args[0]));
+          return row ? structuredClone(row) as T : null;
+        },
+        async all<T>() {
+          return { success: true, results: [] as T[] };
+        },
+      };
+      return statement;
+    },
+    async batch(statements: Array<{ run: () => Promise<unknown> }>) {
+      return Promise.all(statements.map((statement) => statement.run()));
+    },
+  };
+  return db as unknown as NonNullable<Env["DB"]>;
+}
+
 const profileContext: ProfileContext = {
   profile: {
     version: 2,
@@ -105,6 +203,7 @@ describe("Standard SSC Model Arena end-to-end timing", () => {
 
     const env = {
       ENVIRONMENT: "staging",
+      DB: createMemoryArenaDb(),
       ENABLE_GOOGLE_SEARCH_GROUNDING: "false",
       FREEMODEL_API_KEY: "test-key",
       FREEMODEL_BASE_URL: "https://freemodel.test/v1",
@@ -120,6 +219,8 @@ describe("Standard SSC Model Arena end-to-end timing", () => {
       }),
     );
     const body = await response.json() as {
+      runId: string;
+      persistence: string;
       right: {
         ok: boolean;
         latencyMs: number;
@@ -129,6 +230,8 @@ describe("Standard SSC Model Arena end-to-end timing", () => {
     };
 
     expect(body.right.ok).toBe(true);
+    expect(body.runId).toMatch(/^[0-9a-f-]{36}$/i);
+    expect(body.persistence).toBe("saved");
     expect(body.right.latencyMs).toBeGreaterThanOrEqual(body.right.modelLatencyMs);
     expect(body.right.routerAndFailoverLatencyMs).toBeGreaterThan(10);
     expect(body.right.latencyMs - body.right.modelLatencyMs).toBeCloseTo(body.right.routerAndFailoverLatencyMs, 0);
@@ -260,6 +363,7 @@ describe("Standard SSC Model Arena blind Gemini judge", () => {
 
     const env = {
       ENVIRONMENT: "staging",
+      DB: createMemoryArenaDb(),
       ENABLE_GOOGLE_SEARCH_GROUNDING: "false",
       GCP_PROJECT_ID: "arena-test-project",
       GCP_CLIENT_EMAIL: "arena-test@example.iam.gserviceaccount.com",
@@ -271,6 +375,7 @@ describe("Standard SSC Model Arena blind Gemini judge", () => {
       FREEMODEL_PRIMARY_MODEL: "claude-sonnet-5-5",
     } as unknown as Env;
 
+    let judgeOrderSpy: { mockRestore: () => void } | undefined;
     try {
       const response = await handleArenaRun(
         env,
@@ -285,6 +390,8 @@ describe("Standard SSC Model Arena blind Gemini judge", () => {
         }),
       );
       const body = await response.json() as {
+        runId: string;
+        persistence: string;
         left: { ok: boolean; packet?: { answer?: string } };
         right: { ok: boolean; packet?: { answer?: string } };
         judge?: unknown;
@@ -295,6 +402,12 @@ describe("Standard SSC Model Arena blind Gemini judge", () => {
       expect(body).not.toHaveProperty("judge");
       expect(judgeRequest).toBeNull();
 
+      // Fix only this test's blind A/B draw so Candidate A maps to Left/Vertex.
+      // Production still uses crypto-secure randomization for every judge request.
+      judgeOrderSpy = vi.spyOn(crypto, "getRandomValues").mockImplementation((array) => {
+        new Uint8Array(array.buffer as ArrayBuffer, array.byteOffset, array.byteLength)[0] = 0;
+        return array;
+      });
       // The generation call above warms the module token cache. Clear it to
       // exercise the judge's cold OAuth path and its separate timing budget.
       invalidateGoogleAccessToken("arena-judge-access-token");
@@ -304,10 +417,10 @@ describe("Standard SSC Model Arena blind Gemini judge", () => {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
-            question: "What does Article 17 of the Constitution abolish?",
-            recentConversation: profileContext.recentConversation,
-            leftPacket: body.left.packet,
-            rightPacket: body.right.packet,
+            runId: body.runId,
+            // These forged browser fields must be ignored by the canonical judge path.
+            question: "FORGED browser question",
+            leftPacket: { answer: "FORGED browser candidate" },
           }),
         }),
       );
@@ -327,9 +440,15 @@ describe("Standard SSC Model Arena blind Gemini judge", () => {
           timings: { authenticationMs: number; inferenceMs: number; totalMs: number };
         };
         persistence: string;
+        engineerEligible: boolean;
       };
       expect(judgeResponse.status).toBe(200);
-      expect(judged.persistence).toBe("stateless");
+      expect(body.persistence).toBe("saved");
+      expect(judged.persistence).toBe("saved");
+      expect(judged.judge.mode).toBe("blind");
+      expect(judged.judge.winner).toBe("left");
+      expect(judged.judge.overallScores.left - judged.judge.overallScores.right).toBeGreaterThan(4);
+      expect(judged.engineerEligible).toBe(true);
       expect(judgeRequest).not.toBeNull();
       const judge = judged.judge;
       const judgeBody = judgeRequest as unknown as Record<string, unknown>;
@@ -341,6 +460,8 @@ describe("Standard SSC Model Arena blind Gemini judge", () => {
       expect(generationConfig.thinkingConfig.thinkingLevel).toBe("HIGH");
       const judgeText = String((((judgeBody.contents as Array<{ parts: Array<{ text: string }> }>)[0]).parts)[0].text);
       expect(judgeText).toContain("What does Article 17 of the Constitution abolish?");
+      expect(judgeText).not.toContain("FORGED browser question");
+      expect(judgeText).not.toContain("FORGED browser candidate");
       expect(judgeText).toContain("studentFacingSystemInstruction");
       expect(judgeText).toContain("BOT AND BRɅIN IDENTITY");
       expect(judgeText).toContain("sharedStudentPrompt");
@@ -388,6 +509,7 @@ describe("Standard SSC Model Arena blind Gemini judge", () => {
       expect(judge.timings.totalMs).toBeGreaterThanOrEqual(judge.timings.inferenceMs);
       expect(judge.latencyMs).toBeCloseTo(judge.timings.totalMs, 0);
     } finally {
+      judgeOrderSpy?.mockRestore();
       invalidateGoogleAccessToken("arena-judge-access-token");
     }
   });
