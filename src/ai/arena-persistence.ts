@@ -1,7 +1,7 @@
 import type { Env } from "../config/env";
 
 const RUN_SCHEMA_VERSION = 1;
-const REPORT_SCHEMA_VERSION = 1;
+const REPORT_SCHEMA_VERSION = 2;
 const MAX_RUN_JSON_CHARS = 450_000;
 const MAX_SIDE_JSON_CHARS = 180_000;
 const MAX_REPORT_PROMPT_CHARS = 60_000;
@@ -423,11 +423,18 @@ export async function claimArenaEngineer(env: Env, runId: string): Promise<"clai
   const now = new Date().toISOString();
   const staleBefore = new Date(Date.now() - CLAIM_STALE_MS).toISOString();
   try {
-    const result = await env.DB!.prepare(
-      "UPDATE arena_runs SET engineer_status = 'running', engineer_started_at = ?, updated_at = ? WHERE id = ? AND environment = 'staging' AND state = 'judged' AND engineer_eligible = 1 AND (engineer_status IN ('idle', 'failed') OR (engineer_status = 'running' AND engineer_started_at < ?))",
-    ).bind(now, now, runId, staleBefore).run();
-    if (!result.success) throw new Error("claim_failed");
-    if ((result.meta?.changes ?? 0) === 1) return "claimed";
+    // The D1 batch is transactional: claim the stale run and close any abandoned
+    // report rows together, before a fresh report is inserted by the caller.
+    const results = await env.DB!.batch([
+      env.DB!.prepare(
+        "UPDATE arena_runs SET engineer_status = 'running', engineer_started_at = ?, updated_at = ? WHERE id = ? AND environment = 'staging' AND state = 'judged' AND engineer_eligible = 1 AND (engineer_status IN ('idle', 'failed') OR (engineer_status = 'running' AND (engineer_started_at IS NULL OR engineer_started_at < ?)))",
+      ).bind(now, now, runId, staleBefore),
+      env.DB!.prepare(
+        "UPDATE arena_engineer_reports SET status = 'failed', completed_at = ?, error_code = 'engineer_stale_recovered', error_message = 'A previous Engineer request exceeded the recovery window. A new attempt was started.' WHERE run_id = ? AND status = 'running' AND created_at < ?",
+      ).bind(now, runId, staleBefore),
+    ]);
+    if (!results[0]?.success) throw new Error("claim_failed");
+    if ((results[0]?.meta?.changes ?? 0) === 1) return "claimed";
     const latest = await loadArenaRun(env, runId);
     if (latest?.engineerStatus === "completed") return "completed";
     return "busy";
@@ -473,14 +480,21 @@ export async function failArenaEngineerReport(env: Env, input: {
   runId: string;
   errorCode: string;
   errorMessage: string;
+  latencyMs?: number | null;
+  timings?: Record<string, unknown> | null;
+  tokens?: Record<string, unknown> | null;
+  estimatedCostUsd?: number | null;
+  estimateBasis?: string | null;
 }): Promise<void> {
   assertStagingDatabase(env);
   const now = new Date().toISOString();
   try {
+    const timingsJson = input.timings ? safeJson(input.timings, 2_000) : null;
+    const tokensJson = input.tokens ? safeJson(input.tokens, 2_000) : null;
     await env.DB!.batch([
       env.DB!.prepare(
-        "UPDATE arena_engineer_reports SET status = 'failed', completed_at = ?, error_code = ?, error_message = ? WHERE id = ? AND run_id = ? AND status = 'running'",
-      ).bind(now, input.errorCode.slice(0, 80), input.errorMessage.slice(0, 240), input.id, input.runId),
+        "UPDATE arena_engineer_reports SET status = 'failed', completed_at = ?, latency_ms = ?, timings_json = ?, tokens_json = ?, estimated_cost_usd = ?, estimate_basis = ?, error_code = ?, error_message = ? WHERE id = ? AND run_id = ? AND status = 'running'",
+      ).bind(now, input.latencyMs ?? null, timingsJson, tokensJson, input.estimatedCostUsd ?? null, input.estimateBasis?.slice(0, 300) ?? null, input.errorCode.slice(0, 80), input.errorMessage.slice(0, 240), input.id, input.runId),
       env.DB!.prepare(
         "UPDATE arena_runs SET engineer_status = 'failed', engineer_started_at = NULL, updated_at = ? WHERE id = ? AND engineer_status = 'running'",
       ).bind(now, input.runId),

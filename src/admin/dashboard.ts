@@ -1141,12 +1141,18 @@ function arenaEngineerActionMarkup(){
  if(!arenaCurrentRun||!arenaCurrentRun.engineerEligible)return '';
  if(arenaCurrentRun.engineerStatus==='completed')return '<div class="arena-engineer-actions"><button class="btn alt" type="button" id="arenaOpenReportButton">View Engineering Report</button></div>';
  if(arenaEngineerBusy)return '<div class="arena-engineer-progress" role="status" aria-live="polite"><span class="arena-engineer-spinner" aria-hidden="true"></span><div><strong>Request sent · Arena Engineer is working</strong><p>Gemini is analysing the saved benchmark and judge evidence and preparing the engineering report. This can take a little while. Keep this tab open; the report will appear automatically after it is validated and saved. Please do not click again.</p></div></div>';
- if(arenaCurrentRun.engineerStatus==='running')return '<div class="arena-engineer-stale" role="status" aria-live="polite"><strong>Saved status: request still marked as running.</strong><br>This page is no longer connected to the earlier request. Refresh this saved run to check whether its report has completed. Do not start another request until the saved state is checked.<div style="margin-top:9px"><button class="btn alt" type="button" id="arenaRefreshEngineerRunButton">Refresh saved run</button></div></div>';
+ if(arenaCurrentRun.engineerStatus==='running'){
+  const startedAt=arenaCurrentRun.engineerStartedAt?Date.parse(arenaCurrentRun.engineerStartedAt):0;
+  const stale=!Number.isFinite(startedAt)||startedAt<=0||(Date.now()-startedAt)>15*60*1000;
+  if(stale)return '<div class="arena-engineer-stale" role="status" aria-live="polite"><strong>Previous Engineer request appears stale.</strong><br>The saved request has been running for more than 15 minutes without a completed report. You can safely ask the server to reclaim this stale request; any abandoned report row will be marked as recovered before a new attempt starts.<div style="margin-top:9px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button" id="arenaRecoverEngineerButton">Retry stale Engineer request</button><button class="btn alt" type="button" id="arenaRefreshEngineerRunButton">Refresh saved run</button></div></div>';
+  return '<div class="arena-engineer-stale" role="status" aria-live="polite"><strong>Saved status: request is still running.</strong><br>The earlier request is inside the 15-minute recovery window. Refresh this saved run to check whether its report has completed; do not start another request yet.<div style="margin-top:9px"><button class="btn alt" type="button" id="arenaRefreshEngineerRunButton">Refresh saved run</button></div></div>';
+ }
  const failed=arenaCurrentRun.engineerStatus==='failed';
  return '<div class="arena-engineer-actions">'+(failed?'<div class="arena-engineer-failure" role="alert"><strong>The previous Engineer attempt did not complete.</strong><br>'+(arenaCurrentRun.engineerError?arenaEscapeText(arenaCurrentRun.engineerError):'The saved judge result is intact. You can retry the analysis.')+'</div>':'')+'<button class="btn" type="button" id="arenaEngineerButton">'+(failed?'Retry Engineer':'Engineer')+'</button><span class="small">Independent analysis runs only after the saved eligible judge result.</span></div>';
 }
 function arenaAttachEngineerButton(){
  const button=document.getElementById('arenaEngineerButton');if(button)button.addEventListener('click',arenaEngineer);
+ const recover=document.getElementById('arenaRecoverEngineerButton');if(recover)recover.addEventListener('click',arenaEngineer);
  const view=document.getElementById('arenaOpenReportButton');if(view)view.addEventListener('click',function(){if(arenaCurrentRun&&arenaCurrentRun.latestReport)arenaRenderEngineerReport(arenaCurrentRun.latestReport);});
  const refresh=document.getElementById('arenaRefreshEngineerRunButton');if(refresh)refresh.addEventListener('click',function(){if(arenaCurrentRun&&arenaCurrentRun.runId)arenaViewSavedRun(arenaCurrentRun.runId);});
 }
@@ -1237,7 +1243,7 @@ async function arenaRun(){
  try{
   const targetModel=document.getElementById('arenaModel').value||'auto';
   const data=await api('/admin/api/arena/run',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({question:question,recentConversation:recentConversation,targetModel:targetModel})});
-  arenaCurrentRun={runId:data.runId,createdAt:new Date().toISOString(),question:question,targetModel:targetModel,recentConversation:recentConversation,prompt:data.prompt,left:data.left,right:data.right,judge:null,engineerEligible:false,engineerStatus:'idle',latestReport:null};
+  arenaCurrentRun={runId:data.runId,createdAt:new Date().toISOString(),question:question,targetModel:targetModel,recentConversation:recentConversation,prompt:data.prompt,left:data.left,right:data.right,judge:null,engineerEligible:false,engineerStatus:'idle',engineerStartedAt:null,engineerError:null,latestReport:null};
   document.getElementById('arenaReportView').hidden=true;
   arenaRenderSide('left',data.left);arenaRenderSide('right',data.right);
   const leftOk=Boolean(data.left&&data.left.ok),rightOk=Boolean(data.right&&data.right.ok);
@@ -1301,12 +1307,12 @@ async function arenaEngineer(){
  arenaRenderJudge(arenaCurrentRun.judge,false,false);
  try{
   const result=await api('/admin/api/arena/engineer',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({runId:arenaCurrentRun.runId})});
-  arenaCurrentRun.engineerStatus='completed';arenaCurrentRun.engineerError=null;arenaCurrentRun.latestReport=result.report;
+  arenaCurrentRun.engineerStatus='completed';arenaCurrentRun.engineerStartedAt=null;arenaCurrentRun.engineerError=null;arenaCurrentRun.latestReport=result.report;
   arenaRenderEngineerReport(result.report);arenaRenderJudge(arenaCurrentRun.judge,false,false);
   arenaSetStatus('Arena Engineer report and complete coding-agent prompt are saved.','good');
   arenaLoadHistory(1,false);
  }catch(error){
-  arenaCurrentRun.engineerStatus='failed';arenaCurrentRun.engineerError=error&&error.message?error.message:'Unknown request error';arenaSetStatus('Arena Engineer failed: '+arenaCurrentRun.engineerError+'. The saved judge result remains intact; retry is available.','error');
+  arenaCurrentRun.engineerStatus='failed';arenaCurrentRun.engineerStartedAt=null;arenaCurrentRun.engineerError=error&&error.message?error.message:'Unknown request error';arenaSetStatus('Arena Engineer failed: '+arenaCurrentRun.engineerError+'. The saved judge result remains intact; retry is available.','error');
   arenaRenderJudge(arenaCurrentRun.judge,false,false);
  }finally{arenaEngineerBusy=false;arenaRenderJudge(arenaCurrentRun.judge,false,false);}
 }
@@ -1335,7 +1341,9 @@ async function arenaViewSavedRun(runId){
  try{
   const data=await api('/admin/api/arena/runs/'+encodeURIComponent(runId));
   const run=data.run;
-  arenaCurrentRun={runId:run.id,createdAt:run.createdAt,question:run.question,targetModel:run.targetModel,recentConversation:run.recentConversation||[],prompt:run.prompt,left:run.left,right:run.right,judge:run.judge,engineerEligible:Boolean(run.engineerEligible),engineerStatus:run.engineerStatus,latestReport:(data.reports||[]).find(function(r){return r.status==='completed';})||null};
+  const reports=Array.isArray(data.reports)?data.reports:[];
+  const latestFailure=reports.find(function(r){return r.status==='failed';})||null;
+  arenaCurrentRun={runId:run.id,createdAt:run.createdAt,question:run.question,targetModel:run.targetModel,recentConversation:run.recentConversation||[],prompt:run.prompt,left:run.left,right:run.right,judge:run.judge,engineerEligible:Boolean(run.engineerEligible),engineerStatus:run.engineerStatus,engineerStartedAt:run.engineerStartedAt||null,engineerError:latestFailure&&latestFailure.errorMessage?latestFailure.errorMessage:null,latestReport:reports.find(function(r){return r.status==='completed';})||null};
   arenaConversation=(run.recentConversation||[]).slice();
   document.getElementById('arenaQuestion').value=run.question;
   arenaRenderSide('left',run.left);arenaRenderSide('right',run.right);
