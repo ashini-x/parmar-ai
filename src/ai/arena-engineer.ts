@@ -401,7 +401,7 @@ function buildCodingAgentPrompt(run: ArenaRunRecord, diagnosis: Record<string, u
     '5. Report measured before/after evidence, confidence, regression results, cost/latency trade-offs and remaining unknowns. Never claim improvement from this single run alone.',
     '',
     'The Engineer is advisory only. This prompt does not authorize code edits or deployment without the owner-approved repository workflow.',
-  ].join('\\n');
+  ].join("\n");
   if (prompt.length < 500 || prompt.length > 60_000) throw new ArenaEngineerOutputError('engineer_output_schema_invalid');
   return prompt;
 }
@@ -594,17 +594,17 @@ export async function handleArenaEngineer(env: Env, request: Request): Promise<R
       throw new Error("invalid_response_json");
     }
     const candidate = data.candidates?.[0];
-    if (candidate?.finishReason === "MAX_TOKENS") throw new ArenaEngineerOutputError("engineer_output_schema_invalid");
+    if (candidate?.finishReason === "MAX_TOKENS") throw new ArenaEngineerOutputError("engineer_output_truncated");
     const modelText = (candidate?.content?.parts ?? [])
       .map((part) => typeof part.text === "string" ? part.text : "")
       .join("\n")
       .trim();
-    if (!modelText) throw new ArenaEngineerOutputError("engineer_output_schema_invalid");
+    if (!modelText) throw new ArenaEngineerOutputError("engineer_output_empty");
     let parsed: unknown;
     try {
       parsed = JSON.parse(modelText);
     } catch {
-      throw new ArenaEngineerOutputError("engineer_output_schema_invalid");
+      throw new ArenaEngineerOutputError("engineer_output_invalid_json");
     }
     stage = "validation";
     const validated = validateEngineerOutput(parsed);
