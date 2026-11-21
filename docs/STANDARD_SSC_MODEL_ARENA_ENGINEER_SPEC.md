@@ -78,8 +78,8 @@ The current judge reports a tie when weighted overall scores differ by 4 points 
 At the 2026-11-22 implementation/deployment checkpoint, the implementation is merged to main and deployed to the isolated Arena staging Worker. The authenticated feature flow remains unverified:
 
 - Main at E0: `12ed70ddbfd69837b2d3de9b13e43f11786cd181`; PR #408 documentation was merged and its Release validation passed.
-- Branch: `feat/arena-engineer-e0-e6`; current pre-handoff head: `1f111a7a90f701ca215312e5ec3a0e1eb33adad2`.
-- PR #409 is open and mergeable. Release validation run `44941608109` and M14 compatibility run `44941608045` both passed. Cloudflare preview build `7b79bb2c-d6ce-44cb-830d-a5c0d89835ad` passed.
+- Implementation branch at merge: `feat/arena-engineer-e0-e6`; validated head: `1f111a7a90f701ca215312e5ec3a0e1eb33adad2`.
+- PR #409 is merged. Release validation run `44941608109` and M14 compatibility run `44941608045` passed. Cloudflare preview build `7b79bb2c-d6ce-44cb-830d-a5c0d89835ad` passed.
 - A staging-only migration exists at `migrations/arena-staging/0001_arena_engineer.sql`. Wrangler config sets `migrations_dir` only on the dedicated `DB` binding in `wrangler.arena-staging.jsonc`.
 - The path-filtered staging workflow validates the exact Worker name, `ENVIRONMENT=staging`, D1 name, D1 ID and migration directory before any migration or deployment. It deploys only `parmar-ai-arena-staging`. The standard Wrangler migration command remains the default; PR #410 adds a one-time, explicit pre-applied migration recovery marker for the already-verified E1 schema after the GitHub Actions D1 permission error.
 - `src/ai/arena-persistence.ts` writes bounded benchmark runs, saved judge results, immutable report rows, history, deletion and retention cleanup. All persistence helpers fail closed unless `ENVIRONMENT === "staging"` and the configured D1 binding exists.
@@ -475,7 +475,7 @@ After every material update, including design decisions, schema changes, endpoin
 
 
 - **2026-11-22:** PR #409 merged as `[staging-only] Implement persisted Standard SSC Model Arena Engineer` at `b88dbff3d76e7007034a6c653d287d0bfd5227d1`. Main Release production-scope classification passed; production deploy jobs were skipped.
-- **2026-11-22:** Main Arena deploy workflow run `44941931365` passed the isolated Worker/D1 target guard and staging bundle dry-run but failed at Wrangler D1 migration with API code `7403`. Direct verification showed the migration was not partially applied. The exact SQL was then applied through the connected Cloudflare account to the dedicated staging D1; `d1_migrations` records `0001_arena_engineer.sql` and both Arena tables exist. The Arena Worker remains at version 14 pending deployment.
+- **2026-11-22:** Main Arena deploy workflow run `44941931365` passed the isolated Worker/D1 target guard and staging bundle dry-run but failed at Wrangler D1 migration with API code `7403`. Direct verification showed the migration was not partially applied. The exact SQL was then applied through the connected Cloudflare account to the dedicated staging D1; `d1_migrations` records `0001_arena_engineer.sql` and both Arena tables exist. At that intermediate point the Arena Worker was still version 14; the subsequent PR #410 recovery deployment advanced it to version 15 at 100% traffic (see the PR #410 deployment evidence below).
 - **2026-11-22:** Recovery branch `fix/arena-staging-preapplied-migration-recovery` adds an explicit one-time `[arena-migration-applied]` commit marker and a manual-dispatch `migration_action=skip-already-applied` option. The default path continues to run Wrangler migrations; only an explicitly verified pre-applied migration is skipped. PR #410 CI and deployment outcome remain pending.
 
 
