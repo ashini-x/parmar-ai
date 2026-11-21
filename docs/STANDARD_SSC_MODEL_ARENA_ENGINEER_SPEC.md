@@ -7,7 +7,7 @@
 **Feature name:** Arena Engineer  
 **UI action:** Engineer
 
-This document is the authoritative product and engineering specification for Arena Engineer. PR #409 merged E1–E5 into main at `b88dbff3d76e7007034a6c653d287d0bfd5227d1`. PR #410 merged the one-time pre-applied migration recovery at `72ffe1c50b2969d319fba8f3b873f9bf8c926dcb`. The exact E1 migration is applied and ledger-verified in the dedicated staging D1, and the Arena Worker is deployed as version 15 at 100% traffic. The admin login smoke passed. The feature is deployed, but no authenticated benchmark/judge/Engineer run has yet been recorded.
+This document is the authoritative product and engineering specification for Arena Engineer. PR #409 merged E1–E5 into main at `b88dbff3d76e7007034a6c653d287d0bfd5227d1`. PR #410 merged the one-time pre-applied migration recovery at `72ffe1c50b2969d319fba8f3b873f9bf8c926dcb`. PR #412 merged the Engineer progress/retry UI at `8c2ef4ba539f9633413e6baffe1454bb93cd355c`. The exact E1 migration is applied and ledger-verified in the dedicated staging D1, and the Arena Worker is deployed as version 16 at 100% traffic. The admin login smoke passed. The feature is deployed, but no authenticated benchmark/judge/Engineer run has yet been recorded.
 
 ## 1. Purpose and intended outcome
 
@@ -78,8 +78,10 @@ The current judge reports a tie when weighted overall scores differ by 4 points 
 At the 2026-11-22 implementation/deployment checkpoint, the implementation is merged to main and deployed to the isolated Arena staging Worker. The authenticated feature flow remains unverified:
 
 - Main at E0: `12ed70ddbfd69837b2d3de9b13e43f11786cd181`; PR #408 documentation was merged and its Release validation passed.
-- Branch: `feat/arena-engineer-e0-e6`; current pre-handoff head: `1f111a7a90f701ca215312e5ec3a0e1eb33adad2`.
-- PR #409 is open and mergeable. Release validation run `44941608109` and M14 compatibility run `44941608045` both passed. Cloudflare preview build `7b79bb2c-d6ce-44cb-830d-a5c0d89835ad` passed.
+- PR #409 merged E1–E5 at `b88dbff3d76e7007034a6c653d287d0bfd5227d1`.
+- PR #410 merged the pre-applied E1 migration recovery at `72ffe1c50b2969d319fba8f3b873f9bf8c926dcb`.
+- PR #412 merged the progress/retry UX at `8c2ef4ba539f9633413e6baffe1454bb93cd355c`.
+- Latest main: `8c2ef4ba539f9633413e6baffe1454bb93cd355c`. PR #409 Release validation `44941608109`, M14 compatibility `44941608045`, PR #410 Release validation `44942662102`, PR #412 PR validation `44954182684`, and main Release validation `44955722706` passed. Cloudflare preview builds for PRs #409/#410/#412 passed.
 - A staging-only migration exists at `migrations/arena-staging/0001_arena_engineer.sql`. Wrangler config sets `migrations_dir` only on the dedicated `DB` binding in `wrangler.arena-staging.jsonc`.
 - The path-filtered staging workflow validates the exact Worker name, `ENVIRONMENT=staging`, D1 name, D1 ID and migration directory before any migration or deployment. It deploys only `parmar-ai-arena-staging`. The standard Wrangler migration command remains the default; PR #410 adds a one-time, explicit pre-applied migration recovery marker for the already-verified E1 schema after the GitHub Actions D1 permission error.
 - `src/ai/arena-persistence.ts` writes bounded benchmark runs, saved judge results, immutable report rows, history, deletion and retention cleanup. All persistence helpers fail closed unless `ENVIRONMENT === "staging"` and the configured D1 binding exists.
@@ -91,7 +93,7 @@ At the 2026-11-22 implementation/deployment checkpoint, the implementation is me
 - Deployed staging UI includes saved history, run detail/report reopening, confirmed deletion, Engineer eligibility state, report display, responsive layout and copyable prompt.
 - Engineer is strictly advisory/read-only; it does not call GitHub, run repository commands, edit code, create PRs or deploy.
 - The Worker runtime receives a curated, versioned architecture summary, not the complete GitHub working tree. The generated coding-agent prompt requires a repository-aware coding agent to inspect current files and verify every hypothesis.
-- Live staging after PR #410: Worker `parmar-ai-arena-staging` version 15, ID `660368c9-ad73-4261-a5b5-5a98283afbe6`, at 100% traffic. The staging config is verified as `ENVIRONMENT=staging`, `APP_VERSION=arena-staging-1`, `DB` bound to `30df9bf6-e852-4f15-8fd7-43bd96cb1cdf`, `ARENA_ENGINEER_MODEL=gemini-3.8-flash`, timeout `90000` ms and output budget `8192`. D1 contains 36 tables: 33 original plus `d1_migrations`, `arena_runs`, and `arena_engineer_reports`. The workers.dev and preview routes are enabled.
+- Live staging after PR #412: Worker `parmar-ai-arena-staging` version 16, ID `99c6e756-25f9-4a81-8799-3a59c218a52b`, at 100% traffic. The staging config is verified as `ENVIRONMENT=staging`, `APP_VERSION=arena-staging-1`, `DB` bound to `30df9bf6-e852-4f15-8fd7-43bd96cb1cdf`, `ARENA_ENGINEER_MODEL=gemini-3.8-flash`, timeout `90000` ms and output budget `8192`. D1 contains 36 tables: 33 original plus `d1_migrations`, `arena_runs`, and `arena_engineer_reports`. The workers.dev and preview routes are enabled.
 - Secret binding names were inspected only; values were not retrieved. Do not infer that a live model request succeeds from secret-name presence or a deployment smoke check alone.
 
 The preserved baseline behavior is unchanged: Vertex and FreeModel receive the shared production-built Standard SSC prompt; Vertex may additionally use configured Google Search grounding; the existing blind judge keeps Gemini 3.8 Flash/HIGH, the six rubric weights, randomized A/B and the 4-point tie rule.
@@ -437,9 +439,9 @@ After every material update, including design decisions, schema changes, endpoin
 | E2 — original blind judge policy | Preserved; blind mapping/tie tests and full suite passed |
 | E3 — separate Gemini Engineer backend | Merged in PR #409; live Vertex invocation not yet verified |
 | E3 — Engineer eligibility/prompt/report persistence | Merged in PR #409; eligibility and D1-write failure tests passed |
-| E4 — responsive Engineer/history/report UI | Deployed to staging Worker v15; authenticated browser acceptance pending |
+| E4 — responsive Engineer/history/report UI | Deployed to staging Worker v16; authenticated visual acceptance pending |
 | E5 — automated safety/eligibility/persistence tests | Initial automated suite green; live benchmark matrix pending |
-| E6 — PR/merge/staging deploy | PRs #409 and #410 merged staging-only; Worker v15 deployed; target guard, dry-run and login smoke passed |
+| E6 — PR/merge/staging deploy | PRs #409, #410 and #412 merged staging-only; Worker v16 deployed; target guard, dry-run and login smoke passed |
 | E6 — authenticated real staging run/judge/Engineer acceptance | Pending; no authenticated benchmark run or saved Engineer report has yet been verified |
 | Production impact | No production deployment/resource mutation; shared Worker files contain staging-guarded routes/UI removal, and the reviewed staging-only release allowlist covers every PR path |
 
@@ -461,7 +463,7 @@ After every material update, including design decisions, schema changes, endpoin
 
 - PR #409 is merged at `b88dbff3d76e7007034a6c653d287d0bfd5227d1`; PR #410 is merged at `72ffe1c50b2969d319fba8f3b873f9bf8c926dcb`. Both merge subjects use the staging-only prefix and production deployment was excluded.
 - E1 migration is applied and ledger-verified in the dedicated D1.
-- Main Arena deployment run `44942783069` succeeded. The marked recovery commit skipped only the already-applied migration step, then deployed Worker version 15 and passed login smoke.
+- Main Arena deployment run `44942783069` deployed Worker v15. PR #412 then merged with the already-applied migration recovery marker; Arena deployment run `44955722690` deployed Worker v16 and passed login smoke. The exact E1 migration was not reapplied.
 - Re-read Cloudflare D1 tables, Worker version/deployment and route configuration; confirm migration and binding remain as expected.
 - Complete authenticated generation → judge → Engineer report → reload/copy/delete acceptance. Record the real run/report IDs and any remaining failures.
 - Complete authenticated browser acceptance for generation → persisted judge → Engineer → report copy/reopen → delete. The implementation must not weaken authentication to enable automation.
@@ -480,6 +482,14 @@ After every material update, including design decisions, schema changes, endpoin
 
 
 - **2026-11-22:** Arena staging deploy workflow run `44942783069` succeeded. The workflow validated the exact dedicated Worker/D1 target, passed the staging bundle dry-run, skipped the migration step only because the recovery marker was present, deployed Worker version 15 (`660368c9-ad73-4261-a5b5-5a98283afbe6`) to 100%, and passed the admin login HTTP 200 smoke test. Live read-back verified `ENVIRONMENT=staging`, `APP_VERSION=arena-staging-1`, Engineer model `gemini-3.8-flash`, timeout 90,000 ms, output budget 8,192, and the dedicated D1 binding.
-- **2026-11-22:** The authenticated feature flow remains pending. A login smoke test is not evidence of successful generation, blind judge persistence or Engineer report generation.
+- **2026-11-22:** PR #412 merged at `8c2ef4ba539f9633413e6baffe1454bb93cd355c` and deployed Worker v16 (`99c6e756-25f9-4a81-8799-3a59c218a52b`) at 100%. The in-panel working state, keep-tab-open guidance, saved-running refresh and retry feedback are included. Main Release validation run `44955722706` passed. Authenticated feature flow remains pending; login smoke is not evidence of successful generation, blind judge persistence or Engineer report generation.
 
 - **2026-11-22:** PR #412 adds an in-panel Engineer progress state with animated indicator and accessible live status, clear keep-this-tab-open guidance, a refresh path for saved runs reopened while marked running, and visible failure/retry feedback. A UI regression test and staging-only scope allowlist entry are included. The Engineer request remains synchronous in the current page, not a detached background job. PR validation and staging deployment are pending.
+
+- **2026-11-22:** PR #412 added accessible in-panel Engineer progress, keep-tab-open/no-double-click guidance, refresh for reopened running requests and visible failure/retry feedback. It passed Release validation and merged with the `[staging-only] [arena-migration-applied]` subject. Arena staging deployment run `44955722690` succeeded; Worker v16 (`99c6e756-25f9-4a81-8799-3a59c218a52b`) is at 100% and admin login smoke passed. The E1 migration was skipped because it was already applied and ledger-verified.
+- **2026-11-22:** Main Release validation run `44955722706` passed TypeScript, the full Vitest suite, Node tests and all four Worker dry-runs. The production-scope classifier passed and production deployment jobs were skipped.
+- **2026-11-22:** Authenticated generation → blind judge → Engineer → report/reopen/copy/delete is still unverified. This assistant session has no attached signed-in owner browser or browser/session connector; no password, cookie or Worker secret was retrieved. Do not mark E6 closed until real run/report IDs and results are observed.
+
+- **2026-11-22:** PR #412 merged at `8c2ef4ba539f9633413e6baffe1454bb93cd355c` and deployed Worker v16 (`99c6e756-25f9-4a81-8799-3a59c218a52b`) at 100%. It adds the in-panel progress indicator, accessible live status, keep-tab-open/no-double-click guidance, refresh for reopened running requests and inline failure/retry feedback. Deployment run `44955722690` and login smoke passed.
+- **2026-11-22:** Main Release validation run `44955722706` passed TypeScript, full Vitest, Node tests and all four Worker dry-runs. Production-scope classification passed and production deployment jobs were skipped.
+- **2026-11-22:** Authenticated generation → blind judge → Engineer → report/reopen/copy/delete remains unverified. This assistant session has no attached signed-in owner browser or browser/session connector; no password, cookie or Worker secret was retrieved.

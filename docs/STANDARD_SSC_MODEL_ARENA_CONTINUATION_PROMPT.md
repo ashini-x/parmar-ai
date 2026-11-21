@@ -1,6 +1,6 @@
 # New-chat continuation prompt — Standard SSC Model Arena / Arena Engineer
 
-Continue acceptance of the Standard SSC Model Arena Engineer in `ashini-x/parmar-ai`. PR #409 implemented and merged E1–E5. PR #410 recovered the D1 migration authorization issue and deployed the Arena staging Worker. PR #412 is open to fix the unclear Engineer click/progress/retry experience before authenticated end-to-end acceptance.
+Continue acceptance of the Standard SSC Model Arena Engineer in `ashini-x/parmar-ai`. PR #409 implemented and merged E1–E5. PR #410 recovered the D1 migration authorization issue and deployed the Arena staging Worker. PR #412 is merged and deployed as Worker v16; it fixes the unclear Engineer click/progress/retry experience before authenticated end-to-end acceptance.
 
 ## Required source reading
 
@@ -17,23 +17,25 @@ Recheck latest main, PRs, workflows, Cloudflare Worker version, D1 ledger/tables
 
 - Main after PR #409: `b88dbff3d76e7007034a6c653d287d0bfd5227d1`.
 - Main after PR #410: `72ffe1c50b2969d319fba8f3b873f9bf8c926dcb`.
-- PR #409 and PR #410 are merged.
+- PR #409, PR #410 and PR #412 are merged.
 - PR #409 Release validation `44941608109`, M14 compatibility `44941608045`, and Cloudflare preview build `7b79bb2c-d6ce-44cb-830d-a5c0d89835ad` passed.
 - PR #410 Release validation `44942662102` and Cloudflare preview build `38c5df3d-6a4d-4102-b0e5-712cc23858ef` passed.
 - First Arena deploy attempt failed at D1 migration with code 7403 because the GitHub Actions token lacked access to the D1 query endpoint. No partial migration occurred.
 - The exact migration was applied through the connected Cloudflare account to only the dedicated Arena staging D1, then independently verified in the Wrangler migration ledger.
 - PR #410 merged with subject `[staging-only] [arena-migration-applied] Deploy Arena Engineer Worker after D1 schema verification`. Recovery marker skipped only the already-applied migration step; exact target guard and dry-run still ran.
-- Successful Arena staging deploy: https://github.com/ashini-x/parmar-ai/actions/runs/44942783069.
-- Live Arena Worker: `parmar-ai-arena-staging`, version 15, ID `660368c9-ad73-4261-a5b5-5a98283afbe6`, 100% traffic.
+- Initial Arena staging deploy: https://github.com/ashini-x/parmar-ai/actions/runs/44942783069.
+- PR #412 progress/retry deployment: https://github.com/ashini-x/parmar-ai/actions/runs/44955722690 (success).
+- Main Release validation after PR #412: https://github.com/ashini-x/parmar-ai/actions/runs/44955722706 (success).
+- Live Arena Worker: `parmar-ai-arena-staging`, version 16, ID `99c6e756-25f9-4a81-8799-3a59c218a52b`, 100% traffic.
 - Admin login smoke passed: HTTP 200 with expected login page content.
 - Live runtime config: `ENVIRONMENT=staging`, `APP_VERSION=arena-staging-1`, `ARENA_ENGINEER_MODEL=gemini-3.8-flash`, `ARENA_ENGINEER_TIMEOUT_MS=90000`, `ARENA_ENGINEER_MAX_OUTPUT_TOKENS=8192`, `GEMINI_LOCATION=global`, `GEMINI_MODEL=gemini-3.8-flash`.
 - Live D1: `parmar-ai-arena-staging`, ID `30df9bf6-e852-4f15-8fd7-43bd96cb1cdf`; ledger records `0001_arena_engineer.sql`; tables `arena_runs` and `arena_engineer_reports` are present.
 - Runtime secret binding names were present in earlier settings reads, but no values were retrieved. No secret values were exposed.
 - The GitHub Actions Cloudflare token needs D1 Read/Write (D1 Edit) for future normal migration applies. The recovery marker is only for an already-applied and independently verified migration; do not reuse it for future migrations without that verification.
 
-## Open UX correction — PR #412
+## Merged UX correction — PR #412
 
-The owner reported that clicking Engineer appeared unresponsive. The current call is synchronous in the same browser tab; it is not a detached background job. PR #412 adds a prominent in-panel spinner and live progress text, tells the owner to keep the tab open, provides saved-run refresh for a reopened `running` state, and shows the failure reason with a retry action. It also adds a UI regression test and updates the staging-only validation allowlist. Do not claim this fix is deployed until PR CI, merge and Arena staging deployment all pass.
+The owner reported that clicking Engineer appeared unresponsive. The current call is synchronous in the same browser tab; it is not a detached background job. PR #412 adds a prominent in-panel spinner and live progress text, tells the owner to keep the tab open, provides saved-run refresh for a reopened `running` state, and shows the failure reason with a retry action. It also adds a UI regression test and updates the staging-only validation allowlist. PR CI, merge, Arena staging deployment and login smoke have passed. The fix is deployed in Worker v16.
 
 ## Merged implementation
 
@@ -48,10 +50,10 @@ The owner reported that clicking Engineer appeared unresponsive. The current cal
 
 No production Worker deployment, production D1 migration, production secrets/Queues/DOs, Telegram/student-facing behavior, production prompts or quotas were changed. PR #409 and PR #410 used the `[staging-only]` prefix. The production deployment jobs were excluded.
 
-## Next task — finish PR #412, then authenticated acceptance
+## Next task — authenticated acceptance
 
-1. Verify PR #412 CI and changed-path production-scope classification. Merge only with the `[staging-only] ` squash subject, then verify the automatic isolated Arena staging deployment and login smoke. Confirm production deployment jobs are skipped.
-2. After deployment, use the approved authenticated owner/admin session at `https://parmar-ai-arena-staging.thenewtongs.workers.dev/admin/login`.
+1. PR #412 is merged and deployed. Its progress/retry UI passed Release validation, Arena staging deployment and login smoke; production deployment jobs were skipped.
+2. Use the approved authenticated owner/admin session at `https://parmar-ai-arena-staging.thenewtongs.workers.dev/admin/login`.
 3. Verify the Model Arena UI loads and mobile layout is usable. Confirm the Engineer panel and progress-state styling are responsive before starting a fresh benchmark.
 4. Generate a real Vertex/FreeModel comparison and confirm a saved run ID is created.
 5. Run the blind judge and verify the saved scorecard and provider-side remapping.
@@ -61,4 +63,4 @@ No production Worker deployment, production D1 migration, production secrets/Que
 9. Record real run/report IDs, result status and any error. Login-page smoke is not authenticated feature acceptance.
 10. If no secure tool can use an already-authenticated owner browser session without exposing passwords/session secrets, leave this stage explicitly pending rather than retrieving secret values or weakening authentication.
 
-The owner already authorized implementation, tests, PRs, merges and staging-only deployment. Do not repeat those completed tasks or ask the owner to run routine workflows. The current remaining gate is the real authenticated Arena → Judge → Engineer acceptance.
+The owner already authorized implementation, tests, PRs, merges and staging-only deployment. Do not repeat those completed tasks or ask the owner to run routine workflows. The current remaining gate is the real authenticated Arena → Judge → Engineer acceptance. PR #412's progress/retry correction is deployed in Worker v16.
