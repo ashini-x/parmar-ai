@@ -3345,12 +3345,15 @@ const worker = {
           }
           return withRequestId(await handleArenaHistory(env, url), requestId);
         }
-        const arenaRunMatch = adminApiPath.match(/^\/admin\\/api\\/arena\\/runs\\/([a-f0-9-]+)$/i);
+        const arenaRunSuffix = adminApiPath.startsWith("/admin/api/arena/runs/")
+          ? adminApiPath.slice("/admin/api/arena/runs/".length)
+          : "";
+        const arenaRunMatch = arenaRunSuffix && /^[a-f0-9-]+$/i.test(arenaRunSuffix) ? arenaRunSuffix : null;
         if (arenaRunMatch && request.method === "GET") {
           if (env.ENVIRONMENT !== "staging") {
             return withRequestId(json({ ok: false, error: "arena_staging_only" }, 404), requestId);
           }
-          return withRequestId(await handleArenaRunDetail(env, arenaRunMatch[1]), requestId);
+          return withRequestId(await handleArenaRunDetail(env, arenaRunMatch), requestId);
         }
         if (arenaRunMatch && request.method === "DELETE") {
           if (env.ENVIRONMENT !== "staging") {
@@ -3359,7 +3362,7 @@ const worker = {
           if (!isSameOriginAdminRequest(request, url.origin)) {
             return withRequestId(json({ ok: false, error: "csrf_origin_rejected" }, 403), requestId);
           }
-          return withRequestId(await handleArenaRunDelete(env, arenaRunMatch[1]), requestId);
+          return withRequestId(await handleArenaRunDelete(env, arenaRunMatch), requestId);
         }
         if (adminApiPath === "/admin/api/arena/engineer" && request.method === "POST") {
           if (env.ENVIRONMENT !== "staging") {
