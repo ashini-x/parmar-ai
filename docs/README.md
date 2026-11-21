@@ -39,11 +39,11 @@ The generic Telegram runtime should be copied independently from Parmar's SSC/Fa
 
 ## Standard SSC Model Arena — isolated staging
 
-**Current handoff:** [STANDARD_SSC_MODEL_ARENA_STAGING_HANDOFF.md](STANDARD_SSC_MODEL_ARENA_STAGING_HANDOFF.md). The Arena and blind Gemini judge are merged. PR #407 raised the judge output budget to 8,192 tokens while retaining Gemini 3.8 Flash + HIGH thinking. Its CI, staging deployment [#44894387927](https://github.com/ashini-x/parmar-ai/actions/runs/44894387927), and post-merge validation [#44894387886](https://github.com/ashini-x/parmar-ai/actions/runs/44894387886) passed. The isolated Worker was verified at version 14 with 100% traffic. A real authenticated post-fix scorecard remains unconfirmed.
+**Current handoff:** [STANDARD_SSC_MODEL_ARENA_STAGING_HANDOFF.md](STANDARD_SSC_MODEL_ARENA_STAGING_HANDOFF.md). The Arena, blind Gemini judge and Arena Engineer are merged. PRs #409/#410 are merged staging-only; main Release validation and M14 compatibility passed; the dedicated D1 migration is ledger-verified; Arena Worker v15 is deployed at 100% traffic and login smoke passed. Real authenticated generation/judge/Engineer acceptance remains unconfirmed.
 
 **Current implementation:** [STANDARD_SSC_MODEL_ARENA_ENGINEER_SPEC.md](STANDARD_SSC_MODEL_ARENA_ENGINEER_SPEC.md) is the canonical specification. PR #409 and recovery PR #410 are merged staging-only. The exact E1 migration is applied and ledger-verified in the dedicated Arena staging D1. Arena staging Worker v15 is deployed at 100% traffic and the admin login smoke passed. The remaining gate is authenticated benchmark/judge/Engineer/report acceptance.
 
-**New-chat prompt:** [STANDARD_SSC_MODEL_ARENA_CONTINUATION_PROMPT.md](STANDARD_SSC_MODEL_ARENA_CONTINUATION_PROMPT.md). Continue with PR #410's narrowly scoped pre-applied migration recovery, staging-only Worker deployment and authenticated acceptance. The E1 schema is already applied and ledger-verified in the dedicated staging D1.
+**New-chat prompt:** [STANDARD_SSC_MODEL_ARENA_CONTINUATION_PROMPT.md](STANDARD_SSC_MODEL_ARENA_CONTINUATION_PROMPT.md). Deployment and migration are complete; continue only with authenticated generation → blind judge → Engineer/report → reopen/copy/delete acceptance. No owner-authenticated browser session was available in the last assistant session.
 
 ## BRVIN — current source of truth
 

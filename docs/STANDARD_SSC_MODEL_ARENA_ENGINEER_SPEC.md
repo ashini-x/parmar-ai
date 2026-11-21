@@ -1,13 +1,13 @@
 # Standard SSC Model Arena — Arena Engineer specification
 
-**Status:** E1–E5 merged and deployed to isolated staging; D1 migration verified; login smoke passed; authenticated benchmark/judge/Engineer acceptance pending  
+**Status:** E1–E5 merged and deployed to isolated staging; D1 migration verified; Worker v15 at 100%; login smoke passed; authenticated benchmark/judge/Engineer acceptance remains pending  
 **Checkpoint:** 2026-11-22 IST  
 **Repository:** ashini-x/parmar-ai  
 **Scope:** Isolated Model Arena staging Worker only  
 **Feature name:** Arena Engineer  
 **UI action:** Engineer
 
-This document is the authoritative product and engineering specification for Arena Engineer. PR #409 merged E1–E5 into main at `b88dbff3d76e7007034a6c653d287d0bfd5227d1`. PR #410 merged the one-time pre-applied migration recovery at `72ffe1c50b2969d319fba8f3b873f9bf8c926dcb`. The exact E1 migration is applied and ledger-verified in the dedicated staging D1, and the Arena Worker is deployed as version 15 at 100% traffic. The admin login smoke passed. The feature is deployed, but no authenticated benchmark/judge/Engineer run has yet been recorded.
+This document is the authoritative product and engineering specification for Arena Engineer. PR #409 merged E1–E5 into main at `b88dbff3d76e7007034a6c653d287d0bfd5227d1`. PR #410 merged the one-time pre-applied migration recovery at `72ffe1c50b2969d319fba8f3b873f9bf8c926dcb`. Main was subsequently updated with a staging-only documentation checkpoint at `cee1cc8242cdd2aadf433c1e301d79ea0c4d597d`. The exact E1 migration is applied and ledger-verified in the dedicated staging D1, and the Arena Worker is deployed as version 15 at 100% traffic. The admin login smoke passed. No authenticated benchmark/judge/Engineer run has yet been recorded.
 
 ## 1. Purpose and intended outcome
 
@@ -432,15 +432,15 @@ After every material update, including design decisions, schema changes, endpoin
 |---|---|
 | E0 — latest GitHub/Cloudflare revalidation | Complete |
 | E1 — staging-only schema and migration path | Merged; exact migration applied and `d1_migrations` ledger verified in isolated staging D1 |
-| E1 — saved run persistence/history/delete/retention | Merged in PR #409; typecheck/Vitest/Node CI passed |
-| E2 — D1-backed blind judge | Merged in PR #409; typecheck/Vitest/Node CI passed |
-| E2 — original blind judge policy | Preserved; blind mapping/tie tests and full suite passed |
-| E3 — separate Gemini Engineer backend | Merged in PR #409; live Vertex invocation not yet verified |
+| E1 — saved run persistence/history/delete/retention | Merged in PR #409; TypeScript, Vitest and Node CI passed |
+| E2 — D1-backed blind judge | Merged in PR #409; full CI passed; real authenticated scorecard still unverified |
+| E2 — original blind judge policy | Preserved; randomized blind mapping and tie policy regression tests passed |
+| E3 — separate Gemini Engineer backend | Merged in PR #409; real authenticated Vertex invocation not yet verified |
 | E3 — Engineer eligibility/prompt/report persistence | Merged in PR #409; eligibility and D1-write failure tests passed |
 | E4 — responsive Engineer/history/report UI | Deployed to staging Worker v15; authenticated browser acceptance pending |
-| E5 — automated safety/eligibility/persistence tests | Initial automated suite green; live benchmark matrix pending |
-| E6 — PR/merge/staging deploy | PRs #409 and #410 merged staging-only; Worker v15 deployed; target guard, dry-run and login smoke passed |
-| E6 — authenticated real staging run/judge/Engineer acceptance | Pending; no authenticated benchmark run or saved Engineer report has yet been verified |
+| E5 — automated safety/eligibility/persistence tests | Automated suite green; real benchmark acceptance matrix pending |
+| E6 — PR/merge/staging deploy | PRs #409 and #410 merged staging-only; Worker v15 at 100%; migration, target guard, dry-run and login smoke verified |
+| E6 — authenticated real staging run/judge/Engineer acceptance | Pending; no authenticated benchmark run or saved Engineer report has been verified |
 | Production impact | No production deployment/resource mutation; shared Worker files contain staging-guarded routes/UI removal, and the reviewed staging-only release allowlist covers every PR path |
 
 ### Confirmed implementation decisions
@@ -480,4 +480,4 @@ After every material update, including design decisions, schema changes, endpoin
 
 
 - **2026-11-22:** Arena staging deploy workflow run `44942783069` succeeded. The workflow validated the exact dedicated Worker/D1 target, passed the staging bundle dry-run, skipped the migration step only because the recovery marker was present, deployed Worker version 15 (`660368c9-ad73-4261-a5b5-5a98283afbe6`) to 100%, and passed the admin login HTTP 200 smoke test. Live read-back verified `ENVIRONMENT=staging`, `APP_VERSION=arena-staging-1`, Engineer model `gemini-3.8-flash`, timeout 90,000 ms, output budget 8,192, and the dedicated D1 binding.
-- **2026-11-22:** The authenticated feature flow remains pending. A login smoke test is not evidence of successful generation, blind judge persistence or Engineer report generation.
+- **2026-11-22:** Post-deployment live read-back reconfirmed Arena Worker v15 at 100%, the dedicated D1 binding, the 36-table staging database and the `0001_arena_engineer.sql` ledger entry. PRs #409/#410 and deployment workflow `44942783069` are successful. Authenticated generation/judge/Engineer/report acceptance remains pending; this session has no owner-authenticated browser session.

@@ -1,6 +1,6 @@
 # New-chat continuation prompt — Standard SSC Model Arena / Arena Engineer
 
-Continue acceptance of the Standard SSC Model Arena Engineer in `ashini-x/parmar-ai`. PR #409 implemented and merged E1–E5. PR #410 recovered the D1 migration authorization issue and deployed the Arena staging Worker. The remaining work is authenticated feature acceptance, not another design or deployment exercise.
+Continue acceptance of the Standard SSC Model Arena Engineer in `ashini-x/parmar-ai`. PR #409 implemented and merged E1–E5. PR #410 recovered the D1 migration authorization issue and deployed Arena Worker v15. The D1 schema, deployment, 100% traffic and login smoke are verified. The remaining work is authenticated feature acceptance, not another design or deployment exercise. The current assistant session has no attached owner-authenticated browser or browser/session connector.
 
 ## Required source reading
 
@@ -17,6 +17,7 @@ Recheck latest main, PRs, workflows, Cloudflare Worker version, D1 ledger/tables
 
 - Main after PR #409: `b88dbff3d76e7007034a6c653d287d0bfd5227d1`.
 - Main after PR #410: `72ffe1c50b2969d319fba8f3b873f9bf8c926dcb`.
+- Latest main at post-deploy recheck: `cee1cc8242cdd2aadf433c1e301d79ea0c4d597d`.
 - PR #409 and PR #410 are merged.
 - PR #409 Release validation `44941608109`, M14 compatibility `44941608045`, and Cloudflare preview build `7b79bb2c-d6ce-44cb-830d-a5c0d89835ad` passed.
 - PR #410 Release validation `44942662102` and Cloudflare preview build `38c5df3d-6a4d-4102-b0e5-712cc23858ef` passed.
@@ -27,7 +28,7 @@ Recheck latest main, PRs, workflows, Cloudflare Worker version, D1 ledger/tables
 - Live Arena Worker: `parmar-ai-arena-staging`, version 15, ID `660368c9-ad73-4261-a5b5-5a98283afbe6`, 100% traffic.
 - Admin login smoke passed: HTTP 200 with expected login page content.
 - Live runtime config: `ENVIRONMENT=staging`, `APP_VERSION=arena-staging-1`, `ARENA_ENGINEER_MODEL=gemini-3.8-flash`, `ARENA_ENGINEER_TIMEOUT_MS=90000`, `ARENA_ENGINEER_MAX_OUTPUT_TOKENS=8192`, `GEMINI_LOCATION=global`, `GEMINI_MODEL=gemini-3.8-flash`.
-- Live D1: `parmar-ai-arena-staging`, ID `30df9bf6-e852-4f15-8fd7-43bd96cb1cdf`; ledger records `0001_arena_engineer.sql`; tables `arena_runs` and `arena_engineer_reports` are present.
+- Live D1: `parmar-ai-arena-staging`, ID `30df9bf6-e852-4f15-8fd7-43bd96cb1cdf`; 36 tables total (33 original plus `d1_migrations`, `arena_runs`, `arena_engineer_reports`); ledger records `0001_arena_engineer.sql`.
 - Runtime secret binding names were present in earlier settings reads, but no values were retrieved. No secret values were exposed.
 - The GitHub Actions Cloudflare token needs D1 Read/Write (D1 Edit) for future normal migration applies. The recovery marker is only for an already-applied and independently verified migration; do not reuse it for future migrations without that verification.
 
@@ -56,4 +57,4 @@ No production Worker deployment, production D1 migration, production secrets/Que
 8. Record real run/report IDs, result status and any error. Login-page smoke is not authenticated feature acceptance.
 9. If no secure tool can use an already-authenticated owner browser session without exposing passwords/session secrets, leave this stage explicitly pending rather than retrieving secret values or weakening authentication.
 
-The owner already authorized implementation, tests, PRs, merges and staging-only deployment. Do not repeat those completed tasks or ask the owner to run routine workflows. The current remaining gate is the real authenticated Arena → Judge → Engineer acceptance.
+The owner already authorized implementation, tests, PRs, merges and staging-only deployment. Do not repeat those completed tasks or ask the owner to run routine workflows. The current remaining gate is the real authenticated Arena → Judge → Engineer acceptance. The present assistant session has no signed-in owner browser or browser/session connector. Do not retrieve secret values or request passwords/session cookies in chat. When the owner provides access to an already-authenticated browser session through a supported secure mechanism, complete the acceptance and record actual run/report IDs.
