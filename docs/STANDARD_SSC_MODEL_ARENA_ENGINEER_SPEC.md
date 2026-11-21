@@ -78,7 +78,8 @@ The current judge reports a tie when weighted overall scores differ by 4 points 
 At the 2026-11-22 implementation checkpoint, main remains at the E0 baseline while the implementation branch contains the changes below. These are branch facts, not deployed behavior:
 
 - Main at E0: `12ed70ddbfd69837b2d3de9b13e43f11786cd181`; PR #408 documentation was merged and its Release validation passed.
-- Branch: `feat/arena-engineer-e0-e6`; latest code/test checkpoint before docs: `6b4d830d9ef53beedf837f3a203b4a0ecb979591`.
+- Branch: `feat/arena-engineer-e0-e6`; current pre-handoff head: `aa540cb72864b676b5177c99fdbeb8d79a2a1de0`.
+- PR #409 is open and mergeable. Release validation run `44940307726` and M14 compatibility run `44940307789` both passed. Cloudflare preview build `9bdc996d-beca-4481-8a27-b9c04118349c` passed.
 - A staging-only migration exists at `migrations/arena-staging/0001_arena_engineer.sql`. Wrangler config sets `migrations_dir` only on the dedicated `DB` binding in `wrangler.arena-staging.jsonc`.
 - The path-filtered staging workflow validates the exact Worker name, `ENVIRONMENT=staging`, D1 name, D1 ID and migration directory before remote migration. It deploys only `parmar-ai-arena-staging`; workflow reordering and CI remain pending.
 - `src/ai/arena-persistence.ts` writes bounded benchmark runs, saved judge results, immutable report rows, history, deletion and retention cleanup. All persistence helpers fail closed unless `ENVIRONMENT === "staging"` and the configured D1 binding exists.
@@ -431,16 +432,16 @@ After every material update, including design decisions, schema changes, endpoin
 |---|---|
 | E0 — latest GitHub/Cloudflare revalidation | Complete |
 | E1 — staging-only schema and migration path | Implemented on branch; remote migration pending |
-| E1 — saved run persistence/history/delete/retention | Implemented on branch; CI pending |
-| E2 — D1-backed blind judge | Implemented on branch; CI pending |
-| E2 — original blind judge policy | Preserved in source; regression tests pending CI |
+| E1 — saved run persistence/history/delete/retention | Implemented on branch; typecheck/Vitest/Node CI passed |
+| E2 — D1-backed blind judge | Implemented on branch; typecheck/Vitest/Node CI passed |
+| E2 — original blind judge policy | Preserved; blind mapping/tie tests and full suite passed |
 | E3 — separate Gemini Engineer backend | Implemented on branch; live Vertex invocation not yet verified |
-| E3 — Engineer eligibility/prompt/report persistence | Implemented on branch; CI pending |
+| E3 — Engineer eligibility/prompt/report persistence | Implemented on branch; eligibility and D1-write failure tests passed |
 | E4 — responsive Engineer/history/report UI | Implemented on branch; browser acceptance pending |
-| E5 — automated safety/eligibility/persistence tests | Initial coverage added; full CI and additional failure-path coverage pending |
-| E6 — PR/merge/staging deploy | Pending |
+| E5 — automated safety/eligibility/persistence tests | Initial automated suite green; live benchmark matrix pending |
+| E6 — PR/merge/staging deploy | PR #409 open and mergeable; merge and staging deployment pending |
 | E6 — authenticated real staging run/judge/Engineer acceptance | Pending; secret values were not retrieved |
-| Production impact | No production files/resources changed by the implementation work |
+| Production impact | No production deployment/resource mutation; shared Worker files contain staging-guarded routes/UI removal, and the reviewed staging-only release allowlist covers every PR path |
 
 ### Confirmed implementation decisions
 
@@ -455,8 +456,8 @@ After every material update, including design decisions, schema changes, endpoin
 
 ### Remaining items before closure
 
-- Pass repository Release validation (TypeScript, Vitest, Node tests, formatting, dry-runs and production-scope checks).
-- Review and merge the PR.
+- Release validation and M14 compatibility checks are green at branch head `aa540cb72864b676b5177c99fdbeb8d79a2a1de0`.
+- Mark PR #409 ready and squash-merge with commit subject beginning exactly `[staging-only] ` so the production deploy classifier honors the reviewed allowlist.
 - Verify the main-branch Arena staging deployment workflow applies the schema to the exact isolated D1 and deploys only the staging Worker.
 - Re-read Cloudflare D1 tables, Worker version/deployment and route configuration.
 - Complete authenticated browser acceptance for generation → persisted judge → Engineer → report copy/reopen → delete. The implementation must not weaken authentication to enable automation.
@@ -465,4 +466,5 @@ After every material update, including design decisions, schema changes, endpoin
 ## 15. Change log
 
 - **2026-11-21:** Initial detailed Arena Engineer specification approved as the next implementation workstream. Current Arena generation and judging were stateless at that checkpoint.
-- **2026-11-22:** E0 revalidated main, PR #408, CI and live staging. E1–E5 implementation prepared on `feat/arena-engineer-e0-e6`: staging-only D1 migration/config guard, durable run and judge persistence, server-derived Engineer eligibility, separate on-demand Gemini analysis, saved reports/prompts, history/report UI and initial safety/eligibility tests. Not yet merged, deployed or authenticated in live staging. Specification covers D1 persistence, post-judge eligibility, independent Gemini diagnosis, generated coding-agent prompt, staging-only safety and milestone-by-milestone documentation maintenance.
+- **2026-11-22:** E0 revalidated main, PR #408, CI and live staging. E1–E5 implementation prepared on `feat/arena-engineer-e0-e6`: staging-only D1 migration/config guard, durable run and judge persistence, server-derived Engineer eligibility, separate on-demand Gemini analysis, saved reports/prompts, history/report UI and safety/eligibility/persistence-failure tests.
+- **2026-11-22:** PR #409 Release validation run `44940307726` passed TypeScript, Vitest, Node tests and all Worker dry-runs; M14 compatibility run `44940307789` passed its test set and dry-run; Cloudflare preview build `9bdc996d-beca-4481-8a27-b9c04118349c` passed. Production-scope classification passed; production deployment jobs were skipped. PR is open/mergeable; staging migration/deploy and authenticated feature acceptance remain pending. Specification covers D1 persistence, post-judge eligibility, independent Gemini diagnosis, generated coding-agent prompt, staging-only safety and milestone-by-milestone documentation maintenance.

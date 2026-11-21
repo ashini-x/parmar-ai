@@ -1,6 +1,6 @@
 # Standard SSC Model Arena — Staging Handoff
 
-**Status:** E0 complete; Arena Engineer E1–E5 implementation prepared on branch; PR/CI/merge/staging deploy and authenticated acceptance pending  
+**Status:** E0 complete; E1–E5 branch implementation and CI green; PR #409 open/mergeable; staging migration/deploy and authenticated feature acceptance pending  
 **Checkpoint:** 2026-11-22 IST  
 **Repository:** https://github.com/ashini-x/parmar-ai  
 **Environment:** Isolated Cloudflare staging Worker only
@@ -13,15 +13,17 @@ Main was revalidated at E0:
 - Main SHA: `12ed70ddbfd69837b2d3de9b13e43f11786cd181` (PR #408 merge).
 - PR #408 is merged; its documentation Release validation succeeded.
 - Implementation branch: `feat/arena-engineer-e0-e6`.
-- Latest code/test commit before this documentation update: `6b4d830d9ef53beedf837f3a203b4a0ecb979591`.
-- PR has not yet been created at this checkpoint. No implementation CI result is claimed.
+- Current branch head before this documentation update: `aa540cb72864b676b5177c99fdbeb8d79a2a1de0`.
+- PR #409: https://github.com/ashini-x/parmar-ai/pull/409 (open and mergeable).
+- Release validation: run `44940307726` passed. M14 compatibility: run `44940307789` passed. Cloudflare preview build `9bdc996d-beca-4481-8a27-b9c04118349c` passed.
+- The release-validation allowlist was extended for every changed Arena source, migration, test and handoff file. Merge must use a squash commit subject beginning exactly `[staging-only] `; any unallowlisted path forces the production deployment classifier back on. The current PR diff has zero paths outside that allowlist.
 
 **Live admin URL:** https://parmar-ai-arena-staging.thenewtongs.workers.dev/admin/login
 
 | Area | Verified state |
 |---|---|
 | Main baseline | PR #408 merged; latest main SHA above |
-| Arena implementation | Branch contains E1–E5 code and initial tests; not merged |
+| Arena implementation | E1–E5 branch code and tests; PR #409 open, CI green, not merged |
 | Arena Worker at E0 | `parmar-ai-arena-staging`, version 14, 100% traffic |
 | Staging D1 at E0 | `parmar-ai-arena-staging`, ID `30df9bf6-e852-4f15-8fd7-43bd96cb1cdf`, APAC |
 | Staging D1 schema at E0 | 33 pre-existing tables; no `arena_*` tables |
@@ -30,7 +32,7 @@ Main was revalidated at E0:
 | preview route | Live Cloudflare read-back says `previews_enabled=true`; this contradicts the older PR #401 remediation note below. Do not repeat the older false value as current. |
 | Runtime secrets | Six secret names present; values not read: ADMIN_DASHBOARD_PASSWORD, ADMIN_SESSION_SECRET, GCP_CLIENT_EMAIL, GCP_PRIVATE_KEY, GCP_PRIVATE_KEY_ID, FREEMODEL_API_KEY |
 | Engineer model | Branch configuration defaults `ARENA_ENGINEER_MODEL=gemini-3.8-flash`; separate request/prompt/budgets, but not a distinct stronger model |
-| Production impact | No production D1, secrets, queues, DOs, routes or deployment touched |
+| Production impact | No production deployment/resource mutation. Shared Worker source has only staging-guarded Arena handlers and production HTML stripping; reviewed staging-only allowlist covers all changed paths. |
 
 The following feature code is prepared on the branch, not yet live:
 - `migrations/arena-staging/0001_arena_engineer.sql` creates `arena_runs` and `arena_engineer_reports`.
@@ -40,18 +42,18 @@ The following feature code is prepared on the branch, not yet live:
 - Judging accepts only the run ID, reloads canonical candidate data from D1, retains blind randomization/rubric/tie policy and persists the scorecard before declaring it saved.
 - Engineer accepts only a run ID, rechecks canonical eligibility, then generates and saves structured analysis and the complete coding-agent prompt.
 - History/detail/delete APIs and responsive history/report UI are present.
-- Initial tests cover saved-generation flow, browser-forged candidate/question exclusion, blind judge policy, Engineer eligibility and staging auth/CSRF boundaries.
+- Automated tests also cover D1 run-write failure and judge-scorecard-write failure; these fail closed so no unsaved record can enable Engineer.
+- Full Release validation and M14 compatibility workflows passed at the current branch head. The preview build passed.
 
-**Not yet verified:** PR validation, merge, migration application, new Worker deployment, live table existence, authenticated admin session, real Vertex/FreeModel generation, persisted blind judge, real Gemini Engineer report, prompt copy and report reopen after reload. Login-page smoke alone will not prove the authenticated feature works.
+**Not yet verified:** merge, migration application, new staging Worker deployment, live table existence after migration, authenticated admin session, real Vertex/FreeModel generation, persisted blind judge, real Gemini Engineer report, prompt copy and report reopen after reload. Login-page smoke alone will not prove the authenticated feature works.
 
 ### Deployment and acceptance sequence
-1. Create implementation PR and wait for all repository validation checks.
-2. Fix any failing tests/typecheck/format/security gates.
-3. Merge only after green checks.
-4. Confirm the path-filtered staging workflow applies only the Arena migration to database ID `30df9bf6-e852-4f15-8fd7-43bd96cb1cdf`, runs the Arena config dry-run, deploys only `parmar-ai-arena-staging`, and passes login smoke.
-5. Re-read Cloudflare Worker version and D1 tables; confirm two Arena tables and no production resource changes.
-6. Complete authenticated browser acceptance. Do not retrieve secret values or weaken admin auth to automate it.
-7. Update this handoff, specification, continuation prompt and README with exact PR/merge/workflow/version evidence.
+1. Mark PR #409 ready; confirm the head is still current and all required checks are green.
+2. Squash-merge PR #409 with the commit subject prefix `[staging-only] `. The release-validation production-scope allowlist covers every PR path; an unexpected path intentionally re-enables normal production deployment.
+3. Confirm the main-branch Arena staging workflow applies only the Arena migration to D1 ID `30df9bf6-e852-4f15-8fd7-43bd96cb1cdf`, performs the Arena config dry-run, deploys only `parmar-ai-arena-staging`, and passes login smoke.
+4. Re-read Cloudflare Worker deployments/settings and D1 tables; confirm exactly the two intended Arena tables and no production resource changes.
+5. Complete authenticated browser acceptance. Do not retrieve secret values or weaken admin auth to automate it.
+6. Update this handoff, specification, continuation prompt and README with the exact merge SHA, workflow IDs, Worker version and live schema evidence.
 
 ## 2. GitHub implementation and release history
 
@@ -67,7 +69,7 @@ The FreeModel side includes catalogue discovery, candidate model selection, conf
 
 The UI includes side-by-side outputs, model catalogue refresh, Auto-Router and individual model selection, fact/comparison/follow-up/quiz/identity/scope presets, Telegram-style formatted previews, raw AnswerPacket inspection, latency/token/thinking/estimated-cost metrics, browser-session turns, local winner/tie voting and JSON benchmark export.
 
-An Arena comparison is stateless on the backend. It does not write the request, model responses or votes to D1, KV, Durable Objects or Queues. Temporary conversation turns and votes remain in the browser; votes are stored in localStorage and can be exported as JSON. The shared admin application has a dedicated D1 binding, but Arena comparisons do not persist into it.
+Historical E0 behavior: Arena generation and judging were stateless; temporary comparison data lived only in the browser. PR #409 replaces that baseline with staging-only D1 persistence on its implementation branch. Until the PR is merged and the migration/deployment workflow succeeds, the live staging Worker still has the old behavior.
 
 ### PR #401 — Initial manual staging deploy and route isolation
 
@@ -99,7 +101,7 @@ The first deployment attempt failed after Worker script upload. Cloudflare retur
 
 The remediation was performed directly in Cloudflare:
 - POST /accounts/{account_id}/workers/scripts/parmar-ai-arena-staging/subdomain
-- Body: enabled=true, previews_enabled=false
+- Historical response at PR #401 remediation time: enabled=true, previews_enabled=false. A later E0 live read-back reported previews_enabled=true; see the current state table at the top of this handoff.
 - A follow-up GET confirmed that the route was enabled.
 
 The failed GitHub job was re-run. Deployment and the “Verify the Arena admin login page” smoke test both succeeded on attempt 2. Final run conclusion: success.
@@ -374,7 +376,7 @@ Do not mark the Arena fully accepted until both provider outputs and the require
 
 ## 9. New-chat continuation
 
-Use STANDARD_SSC_MODEL_ARENA_CONTINUATION_PROMPT.md as the copyable instruction for the next chat. Start by reading this handoff and re-checking live GitHub and Cloudflare state. The immediate task is to verify/add FREEMODEL_API_KEY, verify the existing Google credentials without creating duplicates, deploy the secrets once, and complete authenticated two-provider acceptance.
+Use STANDARD_SSC_MODEL_ARENA_CONTINUATION_PROMPT.md as the copyable instruction for the next chat. At this checkpoint PR #409 is green and awaiting staging-only squash merge. After merge, verify the Arena staging migration/deployment and complete authenticated two-provider, judge and Engineer acceptance. Six runtime secret names (including FREEMODEL_API_KEY) were present at the E0 settings read; values were not retrieved and must not be exposed.
 
 
 ## 10. Current checkpoint — blind judge corrections and Arena Engineer next work (2026-11-21)
@@ -411,7 +413,7 @@ This section supersedes earlier “immediate next step” wording in this histor
 
 ### Historical E0 implementation fact: Arena was stateless before this branch
 
-At the 2026-11-22 E0 baseline, POST /admin/api/arena/run and POST /admin/api/arena/judge were stateless. The implementation branch now persists generated candidate outcomes and judge scorecards in the dedicated staging D1, with the judge accepting only runId and reloading canonical evidence. The branch is not yet merged or deployed.
+At the 2026-11-22 E0 baseline, POST /admin/api/arena/run and POST /admin/api/arena/judge were stateless. PR #409 now implements generated-run persistence and a runId-only judge that reloads canonical evidence from the dedicated staging D1. CI is green; merge and staging deployment are still pending.
 
 The staging Worker does have a dedicated D1 binding named DB:
 - Database: parmar-ai-arena-staging
@@ -454,4 +456,17 @@ After every material implementation, design, schema, endpoint, prompt, test, PR,
 - Update docs/README.md when the entrypoint or status changes.
 - Keep all three documents synchronized. Distinguish proposed, implemented, merged, deployed and authenticated behavior.
 
-At the 2026-11-22 checkpoint, Arena Engineer code and initial tests are present on branch feat/arena-engineer-e0-e6 but have not yet passed CI, been merged or been deployed.
+At the 2026-11-22 checkpoint, PR #409 contains E1–E5 implementation and tests; Release validation and M14 compatibility are green. PR merge, Arena staging migration/deployment and authenticated end-to-end feature acceptance remain pending.
+
+### PR #409 implementation CI checkpoint — 2026-11-22
+
+- Head: `aa540cb72864b676b5177c99fdbeb8d79a2a1de0`
+- PR: https://github.com/ashini-x/parmar-ai/pull/409
+- Release validation: https://github.com/ashini-x/parmar-ai/actions/runs/44940307726 — passed.
+- M14 staging compatibility: https://github.com/ashini-x/parmar-ai/actions/runs/44940307789 — passed.
+- Cloudflare Workers preview build: `9bdc996d-beca-4481-8a27-b9c04118349c` — passed.
+- Release checks: TypeScript, full Vitest, Node tests, private BRVIN dry-run, production Worker dry-run, Arena Core Worker dry-run and BRɅIN web Worker dry-run all passed.
+- M14 checks: TypeScript, M14/M15 regression tests, versioned Vertex/Qdrant setting checks and M14 Worker dry-run passed.
+- Production deployment jobs on PR validation were skipped. The release-validation allowlist explicitly covers every PR #409 path; merge must use the exact `[staging-only] ` squash subject prefix.
+- GitHub compare confirms zero changed paths outside the allowlist.
+- E6 remains open until the main-branch Arena staging workflow succeeds, live D1/Worker state is rechecked and authenticated feature acceptance is completed or explicitly documented as blocked by unavailable approved access.
