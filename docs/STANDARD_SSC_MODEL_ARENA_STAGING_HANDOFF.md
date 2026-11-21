@@ -1,6 +1,6 @@
 # Standard SSC Model Arena — Staging Handoff
 
-**Status:** PRs #409/#410 merged; E1–E5 deployed to Arena staging Worker v15; D1 migration verified; login smoke passed; PR #412 open for Engineer progress/retry feedback; authenticated feature acceptance pending  
+**Status:** PRs #409/#410/#412 merged; Arena Engineer progress/retry UX deployed to Worker v16; D1 migration verified; login smoke passed; authenticated feature acceptance pending  
 **Checkpoint:** 2026-11-22 IST  
 **Repository:** https://github.com/ashini-x/parmar-ai  
 **Environment:** Isolated Cloudflare staging Worker only
@@ -513,3 +513,16 @@ PR #412 (`https://github.com/ashini-x/parmar-ai/pull/412`) adds:
 - A regression test plus a precise staging-only path allowlist entry.
 
 PR CI, merge, staging deployment and real authenticated browser acceptance are pending. The backend, Gemini prompt/model/timeout, persistence schema, admin authentication and production Telegram/student path are unchanged.
+
+## 17. PR #412 progress/retry UX — merged and deployed (2026-11-22)
+
+- PR: https://github.com/ashini-x/parmar-ai/pull/412
+- Merge commit: `8c2ef4ba539f9633413e6baffe1454bb93cd355c`.
+- Squash subject: `[staging-only] [arena-migration-applied] Show Arena Engineer progress and retry feedback`.
+- PR validation: run `44954182684` passed TypeScript, test/build validation and Cloudflare preview build; production deployment jobs were skipped.
+- Main Release validation: run `44955722706` passed TypeScript, full Vitest, Node tests and all Worker dry-runs. Production-scope classifier passed; production deploy steps were skipped.
+- Arena staging deployment: run `44955722690` succeeded. The already-applied E1 migration was skipped only via the recovery marker; exact target guard, staging dry-run, deployment and login smoke passed.
+- Live Worker: `parmar-ai-arena-staging`, version 16, ID `99c6e756-25f9-4a81-8799-3a59c218a52b`, 100% traffic.
+- UI improvement: prominent in-panel working state, spinner, accessible live status, keep-tab-open/no-double-click guidance, refresh for a reopened running request, and inline failure/retry state.
+- No backend/prompt/model/timeout/schema/auth changes. No production Telegram/student path or production resource changes.
+- Authenticated UI and real model calls remain unverified because no owner-authenticated browser session is available in this assistant session.

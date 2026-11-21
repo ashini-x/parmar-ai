@@ -23,8 +23,10 @@ Recheck latest main, PRs, workflows, Cloudflare Worker version, D1 ledger/tables
 - First Arena deploy attempt failed at D1 migration with code 7403 because the GitHub Actions token lacked access to the D1 query endpoint. No partial migration occurred.
 - The exact migration was applied through the connected Cloudflare account to only the dedicated Arena staging D1, then independently verified in the Wrangler migration ledger.
 - PR #410 merged with subject `[staging-only] [arena-migration-applied] Deploy Arena Engineer Worker after D1 schema verification`. Recovery marker skipped only the already-applied migration step; exact target guard and dry-run still ran.
-- Successful Arena staging deploy: https://github.com/ashini-x/parmar-ai/actions/runs/44942783069.
-- Live Arena Worker: `parmar-ai-arena-staging`, version 15, ID `660368c9-ad73-4261-a5b5-5a98283afbe6`, 100% traffic.
+- Initial Arena staging deploy: https://github.com/ashini-x/parmar-ai/actions/runs/44942783069.
+- PR #412 progress/retry deployment: https://github.com/ashini-x/parmar-ai/actions/runs/44955722690 (success).
+- Main Release validation after PR #412: https://github.com/ashini-x/parmar-ai/actions/runs/44955722706 (success).
+- Live Arena Worker: `parmar-ai-arena-staging`, version 16, ID `99c6e756-25f9-4a81-8799-3a59c218a52b`, 100% traffic.
 - Admin login smoke passed: HTTP 200 with expected login page content.
 - Live runtime config: `ENVIRONMENT=staging`, `APP_VERSION=arena-staging-1`, `ARENA_ENGINEER_MODEL=gemini-3.8-flash`, `ARENA_ENGINEER_TIMEOUT_MS=90000`, `ARENA_ENGINEER_MAX_OUTPUT_TOKENS=8192`, `GEMINI_LOCATION=global`, `GEMINI_MODEL=gemini-3.8-flash`.
 - Live D1: `parmar-ai-arena-staging`, ID `30df9bf6-e852-4f15-8fd7-43bd96cb1cdf`; ledger records `0001_arena_engineer.sql`; tables `arena_runs` and `arena_engineer_reports` are present.
@@ -48,10 +50,10 @@ The owner reported that clicking Engineer appeared unresponsive. The current cal
 
 No production Worker deployment, production D1 migration, production secrets/Queues/DOs, Telegram/student-facing behavior, production prompts or quotas were changed. PR #409 and PR #410 used the `[staging-only]` prefix. The production deployment jobs were excluded.
 
-## Next task — finish PR #412, then authenticated acceptance
+## Next task — authenticated acceptance
 
-1. Verify PR #412 CI and changed-path production-scope classification. Merge only with the `[staging-only] ` squash subject, then verify the automatic isolated Arena staging deployment and login smoke. Confirm production deployment jobs are skipped.
-2. After deployment, use the approved authenticated owner/admin session at `https://parmar-ai-arena-staging.thenewtongs.workers.dev/admin/login`.
+1. PR #412 is merged and deployed. Its progress/retry UI passed Release validation, Arena staging deployment and login smoke; production deployment jobs were skipped.
+2. Use the approved authenticated owner/admin session at `https://parmar-ai-arena-staging.thenewtongs.workers.dev/admin/login`.
 3. Verify the Model Arena UI loads and mobile layout is usable. Confirm the Engineer panel and progress-state styling are responsive before starting a fresh benchmark.
 4. Generate a real Vertex/FreeModel comparison and confirm a saved run ID is created.
 5. Run the blind judge and verify the saved scorecard and provider-side remapping.
