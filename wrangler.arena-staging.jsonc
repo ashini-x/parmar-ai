@@ -42,7 +42,8 @@
     {
       "binding": "DB",
       "database_name": "parmar-ai-arena-staging",
-      "database_id": "30df9bf6-e852-4f15-8fd7-43bd96cb1cdf"
+      "database_id": "30df9bf6-e852-4f15-8fd7-43bd96cb1cdf",
+      "migrations_dir": "migrations/arena-staging"
     }
   ]
 }
