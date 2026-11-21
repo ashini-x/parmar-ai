@@ -1,13 +1,13 @@
 # Standard SSC Model Arena — Arena Engineer specification
 
-**Status:** E1–E5 deployed to isolated staging Worker v15; D1 migration verified; login smoke passed; Engineer progress-feedback correction in PR #412; authenticated feature acceptance pending  
+**Status:** PR #415 Engineer v2 output/recovery fix merged; staging redeploy pending the already-applied E1 migration recovery marker; authenticated feature acceptance pending  
 **Checkpoint:** 2026-11-22 IST  
 **Repository:** ashini-x/parmar-ai  
 **Scope:** Isolated Model Arena staging Worker only  
 **Feature name:** Arena Engineer  
 **UI action:** Engineer
 
-This document is the authoritative product and engineering specification for Arena Engineer. PR #409 merged E1–E5 into main at `b88dbff3d76e7007034a6c653d287d0bfd5227d1`. PR #410 merged the one-time pre-applied migration recovery at `72ffe1c50b2969d319fba8f3b873f9bf8c926dcb`. PR #412 merged the Engineer progress/retry UI at `8c2ef4ba539f9633413e6baffe1454bb93cd355c`. The exact E1 migration is applied and ledger-verified in the dedicated staging D1, and the Arena Worker is deployed as version 16 at 100% traffic. The admin login smoke passed. The feature is deployed, but no authenticated benchmark/judge/Engineer run has yet been recorded.
+This document is the authoritative product and engineering specification for Arena Engineer. PR #409 merged E1–E5 into main at `b88dbff3d76e7007034a6c653d287d0bfd5227d1`. PR #410 merged the one-time pre-applied migration recovery at `72ffe1c50b2969d319fba8f3b873f9bf8c926dcb`. PR #412 merged the Engineer progress/retry UI at `8c2ef4ba539f9633413e6baffe1454bb93cd355c`. PR #415 merged Engineer v2 output/stale recovery at `bc25eab53568763ad12e8fe6003ea82b4d775c38`. The exact E1 migration is applied and ledger-verified in the dedicated staging D1, and the Arena Worker is deployed as version 16 at 100% traffic. The admin login smoke passed. The feature is deployed, but no authenticated benchmark/judge/Engineer run has yet been recorded.
 
 ## 1. Purpose and intended outcome
 
@@ -493,3 +493,16 @@ After every material update, including design decisions, schema changes, endpoin
 - **2026-11-22:** PR #412 merged at `8c2ef4ba539f9633413e6baffe1454bb93cd355c` and deployed Worker v16 (`99c6e756-25f9-4a81-8799-3a59c218a52b`) at 100%. It adds the in-panel progress indicator, accessible live status, keep-tab-open/no-double-click guidance, refresh for reopened running requests and inline failure/retry feedback. Deployment run `44955722690` and login smoke passed.
 - **2026-11-22:** Main Release validation run `44955722706` passed TypeScript, full Vitest, Node tests and all four Worker dry-runs. Production-scope classification passed and production deployment jobs were skipped.
 - **2026-11-22:** Authenticated generation → blind judge → Engineer → report/reopen/copy/delete remains unverified. This assistant session has no attached signed-in owner browser or browser/session connector; no password, cookie or Worker secret was retrieved.
+
+## 18. PR #415 — Engineer v2 output reliability and stale-claim recovery (2026-11-22)
+
+- PR #415: https://github.com/ashini-x/parmar-ai/pull/415
+- Merge commit: `bc25eab53568763ad12e8fe6003ea82b4d775c38`.
+- Release validation `44957681009` passed TypeScript, full Vitest, Node tests and all four Worker dry-runs.
+- Cloudflare preview build `a47b4260-1a1f-4a33-b42c-21e11ece6b46` passed; production runtime classifier passed and production deployment jobs were skipped.
+- Gemini now returns only concise structured diagnosis/roadmap; the Worker builds the complete coding-agent prompt deterministically from canonical saved D1 evidence plus the validated diagnosis.
+- Engineer/report schema and prompt versions are v2. Safe output failure codes distinguish truncation, empty response, invalid JSON and schema-invalid response. Failed report rows retain safe latency/timing/token/cost-estimate metadata; raw Gemini output is never stored.
+- Stale recovery atomically claims eligible runs older than 15 minutes and marks abandoned report rows `engineer_stale_recovered`. UI offers refresh-only while active and explicit retry after the recovery threshold.
+- First post-merge Arena staging workflow `44957815295` failed at the standard Wrangler D1 migration with Cloudflare API code `7403`. Exact target guard and Worker dry-run passed; Worker deploy/login smoke were skipped. The E1 migration remains applied and ledger-verified.
+- Live D1 metadata before v2 redeploy: five judged runs; two eligible Vertex wins; two ties ineligible; one availability-only FreeModel/Right win ineligible. Two Engineer attempts existed: one failed with the old generic `engineer_invalid_output` after about 56.7 seconds, one remained stale in `running`. No completed Engineer report existed; raw Gemini output was not retained or read.
+- PR #415 source is merged but not yet deployed at this checkpoint. The follow-up staging workflow must use `[arena-migration-applied]` only to skip the exact already-applied E1 migration. Authenticated successful Engineer report acceptance remains pending.

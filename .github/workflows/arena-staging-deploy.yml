@@ -1,4 +1,6 @@
 name: Arena staging deployment
+# [arena-migration-applied] is reserved only for the E1 schema already applied and independently ledger-verified.
+# Never use this marker to skip a later migration until that exact migration is applied and verified.
 
 on:
   # Arena source changes automatically redeploy only the isolated staging Worker.

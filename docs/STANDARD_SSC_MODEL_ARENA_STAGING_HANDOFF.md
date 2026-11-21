@@ -1,6 +1,6 @@
 # Standard SSC Model Arena — Staging Handoff
 
-**Status:** PRs #409/#410/#412 merged; Arena Engineer progress/retry UX deployed to Worker v16; D1 migration verified; login smoke passed; authenticated feature acceptance pending  
+**Status:** PRs #409/#410/#412/#415 merged; Engineer v2 fix in main; staging redeploy pending the already-applied migration recovery marker; authenticated feature acceptance pending  
 **Checkpoint:** 2026-11-22 IST  
 **Repository:** https://github.com/ashini-x/parmar-ai  
 **Environment:** Isolated Cloudflare staging Worker only
@@ -540,3 +540,15 @@ PR CI, merge, staging deployment and real authenticated browser acceptance are p
 - UI improvement: prominent in-panel working state, spinner, accessible live status, keep-tab-open/no-double-click guidance, refresh for a reopened running request, and inline failure/retry state.
 - No backend/prompt/model/timeout/schema/auth changes. No production Telegram/student path or production resource changes.
 - Authenticated UI and real model calls remain unverified because no owner-authenticated browser session is available in this assistant session.
+
+## 18. PR #415 — Engineer v2 output reliability and stale recovery (2026-11-22)
+
+- PR #415 merged at `bc25eab53568763ad12e8fe6003ea82b4d775c38`.
+- Release validation `44957681009` passed TypeScript, full Vitest, Node tests and all four Worker dry-runs; preview build `a47b4260-1a1f-4a33-b42c-21e11ece6b46` passed.
+- The production runtime classifier passed; production deployment jobs were skipped.
+- Engineer v2 asks Gemini for a concise structured diagnosis/roadmap and builds the complete coding-agent prompt on the server from the canonical saved D1 run plus validated diagnosis.
+- v2 report schema/prompt versions; specific safe output failure codes; failed report latency/timing/token/cost-estimate telemetry; no raw Gemini response persistence.
+- Eligible requests older than 15 minutes can be atomically reclaimed; abandoned report rows become `engineer_stale_recovered`. Active requests show refresh-only; stale requests show explicit retry.
+- First main staging deployment run `44957815295` failed at the normal D1 migration with API code `7403`; target guard and Worker dry-run passed, deploy/login smoke skipped. E1 migration remains applied and ledger-verified.
+- Live D1 metadata before v2 redeploy: five judged runs (two eligible Vertex wins, two ties ineligible, one availability-only FreeModel/Right win ineligible); two Engineer attempts (one old generic output-validation failure after about 56.7 seconds, one stale running row); no completed report.
+- Next deployment must use the `[arena-migration-applied]` marker only for the exact E1 migration already ledger-verified. Do not use it for future migrations without separate apply and verification.

@@ -64,3 +64,14 @@ No production Worker deployment, production D1 migration, production secrets/Que
 10. If no secure tool can use an already-authenticated owner browser session without exposing passwords/session secrets, leave this stage explicitly pending rather than retrieving secret values or weakening authentication.
 
 The owner already authorized implementation, tests, PRs, merges and staging-only deployment. Do not repeat those completed tasks or ask the owner to run routine workflows. The current remaining gate is the real authenticated Arena → Judge → Engineer acceptance. PR #412's progress/retry correction is deployed in Worker v16.
+
+## New checkpoint — PR #415 merged, v2 deployment recovery pending
+
+- Main merge commit: `bc25eab53568763ad12e8fe6003ea82b4d775c38` (`[staging-only] Improve Arena Engineer output and stale recovery`).
+- PR #415 Release validation `44957681009` passed TypeScript, full Vitest, Node tests and four Worker dry-runs; Cloudflare preview build `a47b4260-1a1f-4a33-b42c-21e11ece6b46` passed. Production deploy jobs were skipped.
+- First post-merge Arena deploy `44957815295` failed only at Wrangler D1 migration with API code `7403`; target guard and staging Worker dry-run passed, upload/login smoke were skipped. The E1 schema remains already applied and verified in `d1_migrations`.
+- Create/merge the prepared docs/workflow-marker PR with squash subject beginning `[staging-only] [arena-migration-applied]` to trigger the path-filtered Arena workflow. It must skip only the exact already-applied E1 migration, then pass target validation, dry-run, recovery confirmation, Worker upload and login smoke. Do not use the marker to skip any future migration until separately applied and ledger-verified.
+- After deploy, recheck Worker version/100% traffic/settings and dedicated D1 ledger/table names.
+- Engineer v2 now returns a concise diagnosis/roadmap from Gemini and builds the full coding-agent prompt on the server from canonical D1 evidence. It records safe output-failure categories and failed-call telemetry. Stale eligible claims older than 15 minutes can be atomically reclaimed; abandoned reports are marked `engineer_stale_recovered`.
+- Pre-v2 live D1 metadata: five judged runs (two eligible Vertex wins, two ties ineligible, one availability-only FreeModel/Right win ineligible); two Engineer attempts, one old output-validation failure (~56.7 sec) and one stale running; no completed report existed. Raw Gemini output was not stored or read.
+- Do not claim v2 success until a new completed report row is persisted and reopened through the authenticated UI. Owner-authenticated end-to-end acceptance remains separate.
