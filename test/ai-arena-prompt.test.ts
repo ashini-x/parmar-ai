@@ -332,28 +332,9 @@ describe("Standard SSC Model Arena blind Gemini judge", () => {
         if (instruction.includes("independent blind evaluator")) {
           judgeRequest = body;
           await new Promise((resolve) => setTimeout(resolve, 20));
-          const promptText = String((((body.contents as Array<{ parts: Array<{ text: string }> }>)[0]).parts)[0].text);
-          const judgeInput = JSON.parse(promptText.slice(promptText.indexOf("\n\n") + 2)) as {
-            candidateA: { answerPacket: { answer: string } };
-          };
-          const correctAnswerIsA = judgeInput.candidateA.answerPacket.answer === vertexPacket.answer;
-          const orientedOutput = {
-            ...judgeOutput,
-            criteria: Object.fromEntries(Object.entries(judgeOutput.criteria).map(([key, value]) => [
-              key,
-              correctAnswerIsA ? value : { ...value, a: value.b, b: value.a },
-            ])),
-            summary: correctAnswerIsA
-              ? "Candidate A wins because it gives the correct constitutional provision; Candidate B states a different right."
-              : "Candidate B wins because it gives the correct constitutional provision; Candidate A states a different right.",
-            strengthsA: correctAnswerIsA ? judgeOutput.strengthsA : judgeOutput.strengthsB,
-            weaknessesA: correctAnswerIsA ? judgeOutput.weaknessesA : judgeOutput.weaknessesB,
-            strengthsB: correctAnswerIsA ? judgeOutput.strengthsB : judgeOutput.strengthsA,
-            weaknessesB: correctAnswerIsA ? judgeOutput.weaknessesB : judgeOutput.weaknessesA,
-          };
           return Response.json({
             candidates: [{
-              content: { parts: [{ text: JSON.stringify(orientedOutput) }] },
+              content: { parts: [{ text: JSON.stringify(judgeOutput) }] },
               finishReason: "STOP",
             }],
             usageMetadata: {
@@ -420,6 +401,12 @@ describe("Standard SSC Model Arena blind Gemini judge", () => {
       expect(body).not.toHaveProperty("judge");
       expect(judgeRequest).toBeNull();
 
+      // Fix only this test's blind A/B draw so Candidate A maps to Left/Vertex.
+      // Production still uses crypto-secure randomization for every judge request.
+      const judgeOrderSpy = vi.spyOn(crypto, "getRandomValues").mockImplementation((array) => {
+        new Uint8Array(array.buffer as ArrayBuffer, array.byteOffset, array.byteLength)[0] = 0;
+        return array;
+      });
       // The generation call above warms the module token cache. Clear it to
       // exercise the judge's cold OAuth path and its separate timing budget.
       invalidateGoogleAccessToken("arena-judge-access-token");
@@ -521,6 +508,7 @@ describe("Standard SSC Model Arena blind Gemini judge", () => {
       expect(judge.timings.totalMs).toBeGreaterThanOrEqual(judge.timings.inferenceMs);
       expect(judge.latencyMs).toBeCloseTo(judge.timings.totalMs, 0);
     } finally {
+      judgeOrderSpy.mockRestore();
       invalidateGoogleAccessToken("arena-judge-access-token");
     }
   });
