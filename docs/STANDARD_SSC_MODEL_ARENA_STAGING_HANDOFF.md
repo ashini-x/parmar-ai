@@ -1,6 +1,6 @@
 # Standard SSC Model Arena — Staging Handoff
 
-**Status:** E0 complete; E1–E5 branch implementation and CI green; PR #409 open/mergeable; staging migration/deploy and authenticated feature acceptance pending  
+**Status:** E0 complete; E1–E5 branch implementation and CI green; PR #409 open/mergeable and ready to merge with the staging-only squash marker; staging migration/deploy and authenticated feature acceptance pending  
 **Checkpoint:** 2026-11-22 IST  
 **Repository:** https://github.com/ashini-x/parmar-ai  
 **Environment:** Isolated Cloudflare staging Worker only
@@ -13,9 +13,9 @@ Main was revalidated at E0:
 - Main SHA: `12ed70ddbfd69837b2d3de9b13e43f11786cd181` (PR #408 merge).
 - PR #408 is merged; its documentation Release validation succeeded.
 - Implementation branch: `feat/arena-engineer-e0-e6`.
-- Current branch head before this documentation update: `aa540cb72864b676b5177c99fdbeb8d79a2a1de0`.
+- Current branch head before this documentation update: `1f111a7a90f701ca215312e5ec3a0e1eb33adad2`.
 - PR #409: https://github.com/ashini-x/parmar-ai/pull/409 (open and mergeable).
-- Release validation: run `44940307726` passed. M14 compatibility: run `44940307789` passed. Cloudflare preview build `9bdc996d-beca-4481-8a27-b9c04118349c` passed.
+- Release validation: run `44941608109` passed. M14 compatibility: run `44941608045` passed. Cloudflare preview build `7b79bb2c-d6ce-44cb-830d-a5c0d89835ad` passed.
 - The release-validation allowlist was extended for every changed Arena source, migration, test and handoff file. Merge must use a squash commit subject beginning exactly `[staging-only] `; any unallowlisted path forces the production deployment classifier back on. The current PR diff has zero paths outside that allowlist.
 
 **Live admin URL:** https://parmar-ai-arena-staging.thenewtongs.workers.dev/admin/login
@@ -43,7 +43,7 @@ The following feature code is prepared on the branch, not yet live:
 - Engineer accepts only a run ID, rechecks canonical eligibility, then generates and saves structured analysis and the complete coding-agent prompt.
 - History/detail/delete APIs and responsive history/report UI are present.
 - Automated tests also cover D1 run-write failure and judge-scorecard-write failure; these fail closed so no unsaved record can enable Engineer.
-- Full Release validation and M14 compatibility workflows passed at the current branch head. The preview build passed.
+- Full Release validation (TypeScript, Vitest, Node and Worker dry-runs) and M14 compatibility workflows passed at the current branch head. The preview build passed.
 
 **Not yet verified:** merge, migration application, new staging Worker deployment, live table existence after migration, authenticated admin session, real Vertex/FreeModel generation, persisted blind judge, real Gemini Engineer report, prompt copy and report reopen after reload. Login-page smoke alone will not prove the authenticated feature works.
 
@@ -460,13 +460,13 @@ At the 2026-11-22 checkpoint, PR #409 contains E1–E5 implementation and tests;
 
 ### PR #409 implementation CI checkpoint — 2026-11-22
 
-- Head: `aa540cb72864b676b5177c99fdbeb8d79a2a1de0`
+- Head: `1f111a7a90f701ca215312e5ec3a0e1eb33adad2`
 - PR: https://github.com/ashini-x/parmar-ai/pull/409
-- Release validation: https://github.com/ashini-x/parmar-ai/actions/runs/44940307726 — passed.
-- M14 staging compatibility: https://github.com/ashini-x/parmar-ai/actions/runs/44940307789 — passed.
-- Cloudflare Workers preview build: `9bdc996d-beca-4481-8a27-b9c04118349c` — passed.
+- Release validation: https://github.com/ashini-x/parmar-ai/actions/runs/44941608109 — passed.
+- M14 staging compatibility: https://github.com/ashini-x/parmar-ai/actions/runs/44941608045 — passed.
+- Cloudflare Workers preview build: `7b79bb2c-d6ce-44cb-830d-a5c0d89835ad` — passed.
 - Release checks: TypeScript, full Vitest, Node tests, private BRVIN dry-run, production Worker dry-run, Arena Core Worker dry-run and BRɅIN web Worker dry-run all passed.
 - M14 checks: TypeScript, M14/M15 regression tests, versioned Vertex/Qdrant setting checks and M14 Worker dry-run passed.
 - Production deployment jobs on PR validation were skipped. The release-validation allowlist explicitly covers every PR #409 path; merge must use the exact `[staging-only] ` squash subject prefix.
 - GitHub compare confirms zero changed paths outside the allowlist.
-- E6 remains open until the main-branch Arena staging workflow succeeds, live D1/Worker state is rechecked and authenticated feature acceptance is completed or explicitly documented as blocked by unavailable approved access.
+- Latest Release validation `44941608109` passed the full test/build job; the M14 compatibility run `44941608045` passed; preview build `7b79bb2c-d6ce-44cb-830d-a5c0d89835ad` passed. The PR is ready for the staging-only squash merge. E6 remains open until the main-branch Arena staging workflow succeeds, live D1/Worker state is rechecked and authenticated feature acceptance is completed or explicitly documented as blocked by unavailable approved access.

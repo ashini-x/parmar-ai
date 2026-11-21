@@ -17,11 +17,11 @@ Recheck latest main, PR state, branch head, workflow runs, changed paths, releas
 
 - Main E0 baseline: `12ed70ddbfd69837b2d3de9b13e43f11786cd181` (PR #408 merged).
 - Implementation branch: `feat/arena-engineer-e0-e6`.
-- Current pre-handoff branch head: `aa540cb72864b676b5177c99fdbeb8d79a2a1de0`.
-- PR #409: https://github.com/ashini-x/parmar-ai/pull/409 — open, mergeable, currently awaiting ready/merge.
-- Release validation: run `44940307726` passed.
-- M14 staging compatibility: run `44940307789` passed.
-- Cloudflare preview build: `9bdc996d-beca-4481-8a27-b9c04118349c` passed.
+- Current pre-handoff branch head: `1f111a7a90f701ca215312e5ec3a0e1eb33adad2`.
+- PR #409: https://github.com/ashini-x/parmar-ai/pull/409 — open, mergeable, ready to mark ready/merge.
+- Release validation: run `44941608109` passed.
+- M14 staging compatibility: run `44941608045` passed.
+- Cloudflare preview build: `7b79bb2c-d6ce-44cb-830d-a5c0d89835ad` passed.
 - Checks include TypeScript, complete Vitest suite, Node tests, private BRVIN bundle dry-run, production Worker dry-run, Arena Core Worker dry-run, BRɅIN web Worker dry-run, and M14/M15 regression test suite.
 - Production deploy jobs were skipped on the PR event.
 - Live E0 staging snapshot (must recheck before relying on it): Worker `parmar-ai-arena-staging`, version 14 at 100%; dedicated D1 `parmar-ai-arena-staging`, ID `30df9bf6-e852-4f15-8fd7-43bd96cb1cdf`, with 33 pre-existing tables and no Arena tables. Cloudflare read-back at E0 reported `previews_enabled=true`.
@@ -54,7 +54,7 @@ Do not merge with an ordinary commit title. The main-branch Arena workflow will 
 
 ## Next execution — do autonomously
 
-1. Re-fetch PR #409 and verify the head is still `aa540cb72864b676b5177c99fdbeb8d79a2a1de0`, mergeable and all required checks remain green.
+1. Re-fetch PR #409 and verify the head is still `1f111a7a90f701ca215312e5ec3a0e1eb33adad2`, mergeable and all required checks remain green.
 2. Mark PR #409 ready for review.
 3. Squash-merge using the exact `[staging-only] ` commit title prefix shown above. Use expected head SHA to avoid merging a moved branch.
 4. Inspect the new main commit and compare its changed paths with the release-policy allowlist.
