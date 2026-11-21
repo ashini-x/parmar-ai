@@ -741,8 +741,9 @@ export async function handleArenaModels(env: Env, forceRefresh = false): Promise
 }
 
 /**
- * Stateless Arena backend: validates the request, runs both model providers in
- * parallel, and returns the outputs without any D1, KV, DO, Queue or log writes.
+ * Staging-only Arena backend: validates the request, runs both model providers
+ * in parallel, and persists canonical run evidence in the dedicated staging D1
+ * before returning a run ID. It never writes to production data stores.
  */
 export async function handleArenaRun(env: Env, request: Request): Promise<Response> {
   if (env.ENVIRONMENT !== "staging") return json({ ok: false, error: "arena_staging_only" }, 404);
