@@ -1,11 +1,11 @@
 # Standard SSC Model Arena — Staging Handoff
 
-**Status:** PRs #409/#410/#412/#415 merged; Engineer v2 fix in main; staging redeploy pending the already-applied migration recovery marker; authenticated feature acceptance pending  
+**Status:** PRs #409/#410/#412/#415/#416 merged; Engineer v2 deployed to Arena staging Worker v17 at 100%; D1 ledger verified; login smoke passed; authenticated report acceptance pending  
 **Checkpoint:** 2026-11-22 IST  
 **Repository:** https://github.com/ashini-x/parmar-ai  
 **Environment:** Isolated Cloudflare staging Worker only
 
-This is the authoritative Arena staging handoff. This checkpoint supersedes earlier branch-only/stateless deployment statements. PRs #409/#410/#412 are merged, the dedicated staging D1 schema is applied and ledger-verified, and the Arena Worker v16 is deployed at 100% traffic. The login-page smoke passed. The only remaining gate is real authenticated benchmark/judge/Engineer/report acceptance. Secret values have not been retrieved.
+This is the authoritative Arena staging handoff. This checkpoint supersedes earlier branch-only/stateless deployment statements. PRs #409/#410/#412/#415/#416 are merged. Engineer v2 is deployed to Arena Worker v17 at 100% traffic, the dedicated staging D1 schema is applied and ledger-verified, and the login-page smoke passed. The only remaining gate is a real authenticated v2 Engineer report and complete browser acceptance. Secret values have not been retrieved.
 
 ## 1. Current status — 2026-11-22 implementation checkpoint
 
@@ -16,7 +16,7 @@ Historical E0 baseline (not current main):
 - PR #409 merged E1–E5 at `b88dbff3d76e7007034a6c653d287d0bfd5227d1`.
 - PR #410 merged the migration recovery at `72ffe1c50b2969d319fba8f3b873f9bf8c926dcb`.
 - PR #412 merged the progress/retry UX at `8c2ef4ba539f9633413e6baffe1454bb93cd355c`.
-- Latest main: `8c2ef4ba539f9633413e6baffe1454bb93cd355c`.
+- PR #415 merged Engineer v2 at `bc25eab53568763ad12e8fe6003ea82b4d775c38`; PR #416 merged the recovery trigger at `aecfb57007c77b6c08eae4bba38b3e92964a19e1` (latest main).
 - PR #409 Release validation `44941608109`, M14 compatibility `44941608045`, PR #410 Release validation `44942662102`, PR #412 PR validation `44954182684` and main Release validation `44955722706` passed. Relevant Cloudflare preview builds passed.
 - Each Arena-related squash merge used the required `[staging-only]` marker; the release production-scope classifier passed and production deployment jobs were skipped.
 
@@ -25,8 +25,8 @@ Historical E0 baseline (not current main):
 | Area | Verified state |
 |---|---|
 | Main baseline | PR #409 merged at `b88dbff3d76e7007034a6c653d287d0bfd5227d1` with `[staging-only]` subject |
-| Arena implementation | E1–E5 merged in PR #409; progress/retry UX merged in PR #412; deployed to staging |
-| Arena Worker at latest recheck | `parmar-ai-arena-staging`, version 16 (`99c6e756-25f9-4a81-8799-3a59c218a52b`), 100% traffic; PR #412 bundle deployed |
+| Arena implementation | E1–E5 merged in PR #409; progress/retry UX merged in PR #412; Engineer v2 merged in PR #415; deployed to staging |
+| Arena Worker at latest recheck | `parmar-ai-arena-staging`, version 17 (`d76d6ceb-db9c-4b6e-92e3-b0aa8c794038`), 100% traffic; PR #415 bundle deployed via PR #416 recovery |
 | Staging D1 at E0 | `parmar-ai-arena-staging`, ID `30df9bf6-e852-4f15-8fd7-43bd96cb1cdf`, APAC |
 | Staging D1 schema after E1 | 36 tables: 33 pre-existing + `d1_migrations`, `arena_runs`, `arena_engineer_reports`; migration ledger verified |
 | Staging Worker DB binding | DB points to the dedicated staging D1 |
@@ -379,7 +379,7 @@ Do not mark the Arena fully accepted until both provider outputs and the require
 
 ## 9. New-chat continuation
 
-Use STANDARD_SSC_MODEL_ARENA_CONTINUATION_PROMPT.md as the copyable instruction for the next chat. PRs #409/#410/#412 are merged; the E1 staging migration is applied and ledger-verified; Arena Worker v16 is deployed at 100% and the login smoke passed. Continue only with authenticated two-provider, judge and Engineer acceptance. Six runtime secret names (including FREEMODEL_API_KEY) were present at the E0 settings read; values were not retrieved and must not be exposed.
+Use STANDARD_SSC_MODEL_ARENA_CONTINUATION_PROMPT.md as the copyable instruction for the next chat. PRs #409/#410/#412/#415/#416 are merged; Engineer v2 is deployed in Arena Worker v17 at 100%; the E1 staging migration remains applied and ledger-verified; login smoke passed. Continue only with the authenticated stale-run recovery and v2 report acceptance. Six runtime secret names (including FREEMODEL_API_KEY) were present at the E0 settings read; values were not retrieved and must not be exposed.
 
 
 ## 10. Current checkpoint — blind judge corrections and Arena Engineer next work (2026-11-21)
@@ -424,7 +424,7 @@ The staging Worker does have a dedicated D1 binding named DB:
 
 That binding does not mean Arena benchmark rows are persisted. The Engineer feature must add an explicitly isolated migration path and write only to this database. Do not mistake existing admin/other tables or a successful Worker deployment for Arena run persistence.
 
-### Arena Engineer — merged in main and deployed to staging; progress/retry UX deployed in v16; authenticated acceptance pending
+### Arena Engineer — v2 merged in main and deployed to staging Worker v17; authenticated report acceptance pending
 
 Read **docs/STANDARD_SSC_MODEL_ARENA_ENGINEER_SPEC.md** as the canonical detailed product and technical specification.
 
@@ -552,3 +552,17 @@ PR CI, merge, staging deployment and real authenticated browser acceptance are p
 - First main staging deployment run `44957815295` failed at the normal D1 migration with API code `7403`; target guard and Worker dry-run passed, deploy/login smoke skipped. E1 migration remains applied and ledger-verified.
 - Live D1 metadata before v2 redeploy: five judged runs (two eligible Vertex wins, two ties ineligible, one availability-only FreeModel/Right win ineligible); two Engineer attempts (one old generic output-validation failure after about 56.7 seconds, one stale running row); no completed report.
 - Next deployment must use the `[arena-migration-applied]` marker only for the exact E1 migration already ledger-verified. Do not use it for future migrations without separate apply and verification.
+
+
+## 19. PR #416 — Engineer v2 recovery and live Worker v17 (2026-11-22)
+
+- PR: https://github.com/ashini-x/parmar-ai/pull/416
+- Main merge commit: `aecfb57007c77b6c08eae4bba38b3e92964a19e1`; squash subject `[staging-only] [arena-migration-applied] Record Engineer v2 and redeploy Arena staging`.
+- PR Release validation: `44958173519` passed; production deploy jobs were skipped.
+- Arena staging deployment: `44959792484` succeeded. Credentials and exact Worker/D1 target checks passed, staging bundle dry-run passed, normal Wrangler migration step was skipped, the explicit already-applied E1 recovery confirmation passed, Worker upload succeeded, and admin login HTTP smoke passed.
+- Live Worker: version 17, ID `d76d6ceb-db9c-4b6e-92e3-b0aa8c794038`, deployment `8cd5af6f-98ab-4bf2-826e-ae0f05961e9f`, 100% traffic.
+- Live vars: staging environment, app version `arena-staging-1`, Gemini Engineer model `gemini-3.8-flash`, timeout 90 seconds, max output 8,192. DB binding remains the dedicated Arena D1 ID `30df9bf6-e852-4f15-8fd7-43bd96cb1cdf`.
+- Live D1 remains 36 tables and records `0001_arena_engineer.sql` in the migration ledger. Both Arena tables remain present.
+- Current saved history: 5 runs and 2 v1 report attempts. The eligible blind run `34cd4b8d-648d-4990-93db-558023f123c9` (Vertex 99, FreeModel 88) still has a v1 report `21924655-79fc-4517-ac7d-78623ffcd20f` marked running from before the 15-minute recovery threshold. The v1 report on run `15b38702-753c-4a1d-bfc8-6e812625990d` remains failed. No v2 report has yet been verified.
+- Next: open the eligible saved run in the authenticated staging UI and click **Retry stale Engineer request** once. Confirm the old v1 running report becomes `engineer_stale_recovered`, the new report completes, its coding-agent prompt reopens and copies correctly, then test deletion.
+- No owner-authenticated browser is connected to this assistant session. Do not claim v2 report or full UI acceptance passed until the owner-authenticated flow supplies real persisted IDs and outcomes.
