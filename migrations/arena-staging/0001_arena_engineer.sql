@@ -1,8 +1,6 @@
 -- Arena staging-only persistence schema.
 -- This directory is bound only from wrangler.arena-staging.jsonc and is applied
 -- only to parmar-ai-arena-staging by the Arena staging deployment workflow.
-PRAGMA foreign_keys = ON;
-
 CREATE TABLE IF NOT EXISTS arena_runs (
   id TEXT PRIMARY KEY,
   environment TEXT NOT NULL CHECK (environment = 'staging'),
