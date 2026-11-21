@@ -10,6 +10,8 @@ on:
       - "src/ai/arena.ts"
       - "src/ai/arena-persistence.ts"
       - "src/ai/arena-engineer.ts"
+      - "src/ai/arena-history.ts"
+      - "src/index.ts"
       - "src/admin/dashboard.ts"
       - "src/config/env.ts"
       - "migrations/arena-staging/**"

@@ -3300,8 +3300,8 @@ const worker = {
             return uploadFatmanPage(env, request, pageNumber);
           }
         }
-        // Model Arena is a staging-only, stateless shadow evaluator. The
-        // main production Worker must never invoke external candidate models.
+        // Model Arena is a staging-only benchmark and analysis surface.
+        // All Arena writes are restricted to the dedicated staging D1 binding.
         if (adminApiPath === "/admin/api/arena/models" && request.method === "GET") {
           if (env.ENVIRONMENT !== "staging") {
             return withRequestId(json({ ok: false, error: "arena_staging_only" }, 404), requestId);

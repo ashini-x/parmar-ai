@@ -1305,8 +1305,8 @@ function arenaRenderHistory(runs,append){
   return '<div class="arena-history-row"><div><div class="arena-history-question">'+arenaEscapeText(run.question)+'</div><div class="arena-history-meta">'+arenaEscapeText(new Date(run.createdAt).toLocaleString())+' · '+arenaEscapeText(state)+' · '+arenaEscapeText(verdict)+(run.engineerEligible?' · Engineer eligible':'')+'</div></div><div class="arena-history-actions"><button class="btn alt" type="button" data-arena-open="'+arenaEscapeText(run.id)+'">Open</button><button class="btn alt" type="button" data-arena-delete="'+arenaEscapeText(run.id)+'">Delete</button></div></div>';
  }).join('');
  if(append)node.insertAdjacentHTML('beforeend',html);else node.innerHTML=html||'<div class="arena-report-empty">No saved benchmark runs yet.</div>';
- node.querySelectorAll('[data-arena-open]').forEach(function(button){button.addEventListener('click',function(){arenaViewSavedRun(button.getAttribute('data-arena-open'));});});
- node.querySelectorAll('[data-arena-delete]').forEach(function(button){button.addEventListener('click',function(){arenaDeleteSavedRun(button.getAttribute('data-arena-delete'));});});
+ node.querySelectorAll('[data-arena-open]').forEach(function(button){if(button.dataset.bound)return;button.dataset.bound='1';button.addEventListener('click',function(){arenaViewSavedRun(button.getAttribute('data-arena-open'));});});
+ node.querySelectorAll('[data-arena-delete]').forEach(function(button){if(button.dataset.bound)return;button.dataset.bound='1';button.addEventListener('click',function(){arenaDeleteSavedRun(button.getAttribute('data-arena-delete'));});});
 }
 async function arenaLoadHistory(page,append){
  const currentPage=page||1;

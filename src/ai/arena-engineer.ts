@@ -333,6 +333,9 @@ function safeEngineerError(error: unknown, stage: "authentication" | "inference"
   if (error instanceof Error && error.name === "AbortError") {
     return { code: "engineer_timeout", message: "Arena Engineer timed out. The saved run is unchanged and can be retried.", status: 504 };
   }
+  if (error instanceof ArenaPersistenceError) {
+    return { code: error.code, message: "The engineering report could not be saved in staging D1. The run remains eligible for retry.", status: error.status };
+  }
   if (error instanceof Error && error.message === "malformed_output") {
     return { code: "engineer_invalid_output", message: "Gemini returned an incomplete engineering report. You can retry the analysis.", status: 502 };
   }
@@ -469,7 +472,7 @@ export async function handleArenaEngineer(env: Env, request: Request): Promise<R
         }],
         generationConfig: {
           thinkingConfig: { thinkingLevel },
-          maxOutputTokens: boundedTimeout(env.ARENA_ENGINEER_MAX_OUTPUT_TOKENS, DEFAULT_ENGINEER_MAX_OUTPUT_TOKENS),
+          maxOutputTokens: boundedPositiveInt(env.ARENA_ENGINEER_MAX_OUTPUT_TOKENS, DEFAULT_ENGINEER_MAX_OUTPUT_TOKENS, 1_024, 16_384),
           responseMimeType: "application/json",
           responseSchema: ENGINEER_RESPONSE_SCHEMA,
         },
@@ -540,9 +543,12 @@ export async function handleArenaEngineer(env: Env, request: Request): Promise<R
 
 function boundedTimeout(raw: string | undefined, fallback: number): number {
   const parsed = Number.parseInt(raw ?? "", 10);
-  return Number.isFinite(parsed) && parsed >= 10_000
-    ? Math.min(180_000, parsed)
-    : fallback;
+  return Number.isFinite(parsed) && parsed >= 10_000 ? Math.min(180_000, parsed) : fallback;
+}
+
+function boundedPositiveInt(raw: string | undefined, fallback: number, minimum: number, maximum: number): number {
+  const parsed = Number.parseInt(raw ?? "", 10);
+  return Number.isFinite(parsed) && parsed >= minimum ? Math.min(maximum, parsed) : fallback;
 }
 
 export function arenaEngineerSystemInstructionForTest(): string {

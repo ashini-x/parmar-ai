@@ -242,6 +242,10 @@ export interface Env {
   /** Default first choice for FreeModel auto-routing. Defaults to claude-sonnet-5-5. */
   FREEMODEL_PRIMARY_MODEL?: string;
   GEMINI_LOCATION?: string;
+  /** Arena Engineer has its own server-side Gemini model and request budgets, staging-only. */
+  ARENA_ENGINEER_MODEL?: string;
+  ARENA_ENGINEER_TIMEOUT_MS?: string;
+  ARENA_ENGINEER_MAX_OUTPUT_TOKENS?: string;
   /** Maximum allowed thinking level. Code selects LOW/MEDIUM/HIGH adaptively. */
   GEMINI_THINKING_LEVEL?: string;
   ENABLE_GOOGLE_SEARCH_GROUNDING?: string;
