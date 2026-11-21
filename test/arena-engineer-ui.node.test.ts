@@ -18,6 +18,15 @@ describe("Arena Engineer progress feedback", () => {
     expect(dashboardSource).toContain("Refresh saved run");
   });
 
+
+  it("offers a retry only after the persisted Engineer claim is older than fifteen minutes", () => {
+    expect(dashboardSource).toContain("Date.now()-startedAt)>15*60*1000");
+    expect(dashboardSource).toContain('id="arenaRecoverEngineerButton"');
+    expect(dashboardSource).toContain("Retry stale Engineer request");
+    expect(dashboardSource).toContain("addEventListener('click',arenaEngineer)");
+    expect(dashboardSource).toContain("engineerStartedAt:run.engineerStartedAt||null");
+  });
+
   it("shows the failure reason and exposes retry instead of leaving a disabled button", () => {
     expect(dashboardSource).toContain("The previous Engineer attempt did not complete.");
     expect(dashboardSource).toContain("Retry Engineer");

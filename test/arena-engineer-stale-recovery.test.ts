@@ -37,6 +37,7 @@ function makeDb(row: ReturnType<typeof arenaRunRow>, claimChanges: number) {
   const db = {
     prepare(sql: string) {
       const statement = {
+        sql,
         bind() { return statement; },
         async first<T>() {
           return sql.startsWith("SELECT * FROM arena_runs") ? structuredClone(row) as T : null;
@@ -47,12 +48,8 @@ function makeDb(row: ReturnType<typeof arenaRunRow>, claimChanges: number) {
       };
       return statement;
     },
-    async batch(statements: Array<{ run: () => Promise<unknown> }>) {
-      void statements;
-      batchSql.push(
-        "UPDATE arena_runs SET engineer_status = 'running'",
-        "UPDATE arena_engineer_reports SET status = 'failed', error_code = 'engineer_stale_recovered'",
-      );
+    async batch(statements: Array<{ sql: string; run: () => Promise<unknown> }>) {
+      batchSql.push(...statements.map((statement) => statement.sql));
       return [
         { success: true, meta: { changes: claimChanges } },
         { success: true, meta: { changes: 1 } },
@@ -71,7 +68,10 @@ describe("Arena Engineer stale request recovery", () => {
     await expect(claimArenaEngineer(env, runId)).resolves.toBe("claimed");
     expect(db.batchSql).toHaveLength(2);
     expect(db.batchSql.join("\n")).toContain("UPDATE arena_engineer_reports SET status = 'failed'");
-    expect(db.batchSql.join("\n")).toContain("engineer_stale_recovered");
+    expect(db.batchSql[0]).toContain("engineer_started_at IS NULL OR engineer_started_at < ?");
+    expect(db.batchSql[1]).toContain("status = 'failed'");
+    expect(db.batchSql[1]).toContain("engineer_stale_recovered");
+    expect(db.batchSql[1]).toContain("created_at < ?");
   });
 
   it("does not reclaim an active Engineer request", async () => {
