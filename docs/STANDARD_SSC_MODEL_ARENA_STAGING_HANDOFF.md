@@ -175,7 +175,7 @@ A Cloudflare settings read during this handoff confirmed the following names and
 | FREEMODEL_PRIMARY_MODEL | plain_text |
 | DB | d1 |
 
-**Important:** FREEMODEL_API_KEY did not appear in this Cloudflare settings response. Add it before testing the FreeModel catalogue or running a FreeModel comparison.
+**Correction from the 2026-11-22 live settings read:** FREEMODEL_API_KEY is now present by name as a secret_text binding. The value has not been retrieved or verified; a live authenticated inference request is still required.
 
 ## 4. Provider credentials — exact checkpoint
 
@@ -411,7 +411,7 @@ This section supersedes earlier “immediate next step” wording in this histor
 
 ### Historical E0 implementation fact: Arena was stateless before this branch
 
-The existing POST /admin/api/arena/run and POST /admin/api/arena/judge both return persistence: stateless. The generation route returns the two candidate outcomes to the browser; the judge route accepts question/context and candidate packets from the browser. Neither writes the run or scorecard to D1.
+At the 2026-11-22 E0 baseline, POST /admin/api/arena/run and POST /admin/api/arena/judge were stateless. The implementation branch now persists generated candidate outcomes and judge scorecards in the dedicated staging D1, with the judge accepting only runId and reloading canonical evidence. The branch is not yet merged or deployed.
 
 The staging Worker does have a dedicated D1 binding named DB:
 - Database: parmar-ai-arena-staging
@@ -454,4 +454,4 @@ After every material implementation, design, schema, endpoint, prompt, test, PR,
 - Update docs/README.md when the entrypoint or status changes.
 - Keep all three documents synchronized. Distinguish proposed, implemented, merged, deployed and authenticated behavior.
 
-No Arena Engineer feature code has been written at this checkpoint.
+At the 2026-11-22 checkpoint, Arena Engineer code and initial tests are present on branch feat/arena-engineer-e0-e6 but have not yet passed CI, been merged or been deployed.

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { Env } from "../src/config/env";
 import {
   isArenaEngineerEligible,
-  ArenaPersistenceError,
   saveGeneratedArenaRun,
 } from "../src/ai/arena-persistence";
 import { arenaEngineerSystemInstructionForTest } from "../src/ai/arena-engineer";
@@ -25,6 +24,7 @@ describe("Arena Engineer eligibility", () => {
   it("does not enable on a tie, a FreeModel win, or missing score evidence", () => {
     for (const [winner, leftScore, rightScore] of [
       ["tie", 90, 90],
+      ["left", 84, 80],
       ["right", 75, 91],
       ["left", null, 80],
       ["left", 85, null],
