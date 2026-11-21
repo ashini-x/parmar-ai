@@ -7,6 +7,8 @@ import type {
 
 import { generateGeminiAnswer, GeminiError, isLikelyMcqTopicReply, isMcqRequest, parseRequestedMcqCount, type PartialAnswerHandler } from "./ai/gemini";
 import { handleArenaModels, handleArenaRun, handleArenaJudge } from "./ai/arena";
+import { handleArenaEngineer } from "./ai/arena-engineer";
+import { handleArenaHistory, handleArenaRunDelete, handleArenaRunDetail } from "./ai/arena-history";
 import { resetFreeModelCooldowns } from "./ai/freemodel";
 import { getGoogleAccessToken } from "./auth/google";
 import type { AnswerPacket, Env, ProfileContext, QuestionJob, StudentProfile, ConversationTurn, QuizItem } from "./config/env";
@@ -3336,6 +3338,37 @@ const worker = {
             return withRequestId(json({ ok: false, error: "csrf_origin_rejected" }, 403), requestId);
           }
           return withRequestId(await handleArenaRun(env, request), requestId);
+        }
+        if (adminApiPath === "/admin/api/arena/runs" && request.method === "GET") {
+          if (env.ENVIRONMENT !== "staging") {
+            return withRequestId(json({ ok: false, error: "arena_staging_only" }, 404), requestId);
+          }
+          return withRequestId(await handleArenaHistory(env, url), requestId);
+        }
+        const arenaRunMatch = adminApiPath.match(/^\\/admin\\/api\\/arena\\/runs\\/([a-f0-9-]+)$/i);
+        if (arenaRunMatch && request.method === "GET") {
+          if (env.ENVIRONMENT !== "staging") {
+            return withRequestId(json({ ok: false, error: "arena_staging_only" }, 404), requestId);
+          }
+          return withRequestId(await handleArenaRunDetail(env, arenaRunMatch[1]), requestId);
+        }
+        if (arenaRunMatch && request.method === "DELETE") {
+          if (env.ENVIRONMENT !== "staging") {
+            return withRequestId(json({ ok: false, error: "arena_staging_only" }, 404), requestId);
+          }
+          if (!isSameOriginAdminRequest(request, url.origin)) {
+            return withRequestId(json({ ok: false, error: "csrf_origin_rejected" }, 403), requestId);
+          }
+          return withRequestId(await handleArenaRunDelete(env, arenaRunMatch[1]), requestId);
+        }
+        if (adminApiPath === "/admin/api/arena/engineer" && request.method === "POST") {
+          if (env.ENVIRONMENT !== "staging") {
+            return withRequestId(json({ ok: false, error: "arena_staging_only" }, 404), requestId);
+          }
+          if (!isSameOriginAdminRequest(request, url.origin)) {
+            return withRequestId(json({ ok: false, error: "csrf_origin_rejected" }, 403), requestId);
+          }
+          return withRequestId(await handleArenaEngineer(env, request), requestId);
         }
         if (adminApiPath === "/admin/api/telegram" && request.method === "GET") return adminTelegram(env);
         if (adminApiPath === "/admin/api/overview" && request.method === "GET") return adminOverview(env);
