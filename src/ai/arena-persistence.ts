@@ -126,7 +126,9 @@ function assertStagingDatabase(env: Env): void {
 function safeJson(value: unknown, maxChars: number): string {
   let serialized: string;
   try {
-    serialized = JSON.stringify(value);
+    const result = JSON.stringify(value);
+    if (typeof result !== "string") throw new Error("not_serializable");
+    serialized = result;
   } catch {
     throw new ArenaPersistenceError("arena_record_invalid", 400);
   }

@@ -404,16 +404,26 @@ export async function handleArenaEngineer(env: Env, request: Request): Promise<R
     return json({ ok: false, error: "arena_run_id_required" }, 400);
   }
   // No browser-supplied score, packet, output, provider mapping, prompt or model is accepted.
-  const run = await loadArenaRun(env, runId).catch((error) => {
+  let run: Awaited<ReturnType<typeof loadArenaRun>>;
+  try {
+    run = await loadArenaRun(env, runId);
+  } catch (error) {
     const code = error instanceof ArenaPersistenceError ? error.code : "arena_run_load_failed";
-    return code === "arena_run_id_invalid" ? null : Promise.reject(error);
-  }).catch(() => null);
-  if (!run) return json({ ok: false, error: "arena_run_not_found_or_invalid" }, 404);
+    const status = error instanceof ArenaPersistenceError ? error.status : 503;
+    return json({ ok: false, error: code }, status);
+  }
+  if (!run) return json({ ok: false, error: "arena_run_not_found" }, 404);
   if (run.state !== "judged" || !run.engineerEligible) {
     return json({ ok: false, error: "arena_engineer_not_eligible" }, 409);
   }
 
-  const claim = await claimArenaEngineer(env, runId);
+  let claim: Awaited<ReturnType<typeof claimArenaEngineer>>;
+  try {
+    claim = await claimArenaEngineer(env, runId);
+  } catch (error) {
+    const code = error instanceof ArenaPersistenceError ? error.code : "arena_engineer_claim_failed";
+    return json({ ok: false, error: code }, error instanceof ArenaPersistenceError ? error.status : 503);
+  }
   if (claim === "missing") return json({ ok: false, error: "arena_run_not_found" }, 404);
   if (claim === "ineligible") return json({ ok: false, error: "arena_engineer_not_eligible" }, 409);
   if (claim === "busy") return json({ ok: false, error: "arena_engineer_already_running" }, 409);
@@ -425,9 +435,14 @@ export async function handleArenaEngineer(env: Env, request: Request): Promise<R
   const reportId = crypto.randomUUID();
   const model = env.ARENA_ENGINEER_MODEL?.trim() || env.GEMINI_MODEL?.trim() || "gemini-3.8-flash";
   const thinkingLevel = "HIGH";
-  await createRunningArenaReport(env, {
-    id: reportId, runId, model, thinkingLevel, promptVersion: ENGINEER_PROMPT_VERSION,
-  });
+  try {
+    await createRunningArenaReport(env, {
+      id: reportId, runId, model, thinkingLevel, promptVersion: ENGINEER_PROMPT_VERSION,
+    });
+  } catch (error) {
+    const code = error instanceof ArenaPersistenceError ? error.code : "arena_report_create_failed";
+    return json({ ok: false, error: code }, error instanceof ArenaPersistenceError ? error.status : 503);
+  }
 
   let stage: "authentication" | "inference" | "validation" = "authentication";
   const requestStartedAt = performance.now();

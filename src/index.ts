@@ -3345,7 +3345,7 @@ const worker = {
           }
           return withRequestId(await handleArenaHistory(env, url), requestId);
         }
-        const arenaRunMatch = adminApiPath.match(/^\\/admin\\/api\\/arena\\/runs\\/([a-f0-9-]+)$/i);
+        const arenaRunMatch = adminApiPath.match(/^\/admin\\/api\\/arena\\/runs\\/([a-f0-9-]+)$/i);
         if (arenaRunMatch && request.method === "GET") {
           if (env.ENVIRONMENT !== "staging") {
             return withRequestId(json({ ok: false, error: "arena_staging_only" }, 404), requestId);
