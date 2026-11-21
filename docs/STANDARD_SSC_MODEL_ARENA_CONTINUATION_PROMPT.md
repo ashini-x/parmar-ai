@@ -52,11 +52,11 @@ No production Worker deployment, production D1 migration, production secrets/Que
 
 1. Verify PR #412 CI and changed-path production-scope classification. Merge only with the `[staging-only] ` squash subject, then verify the automatic isolated Arena staging deployment and login smoke. Confirm production deployment jobs are skipped.
 2. After deployment, use the approved authenticated owner/admin session at `https://parmar-ai-arena-staging.thenewtongs.workers.dev/admin/login`.
-3. Verify the Model Arena UI loads and mobile layout is usable. Click Engineer once on an eligible saved run: confirm the in-panel spinner and `Request sent · Arena Engineer is working` state appear immediately, the action cannot be double-submitted, and completion/error is visible.
+3. Verify the Model Arena UI loads and mobile layout is usable. Confirm the Engineer panel and progress-state styling are responsive before starting a fresh benchmark.
 4. Generate a real Vertex/FreeModel comparison and confirm a saved run ID is created.
 5. Run the blind judge and verify the saved scorecard and provider-side remapping.
 6. Verify Engineer is disabled for unjudged, failed, tied, FreeModel-winning or unsaved results; confirm it is enabled only for the eligible saved Vertex win (or valid Vertex/FreeModel-availability-failure case).
-7. Click Engineer and verify the Gemini report is saved, including structured diagnosis, roadmap, measured/missing telemetry and complete coding-agent prompt.
+7. Click Engineer once and verify the in-panel spinner and `Request sent · Arena Engineer is working` state appear immediately, the action cannot be double-submitted, and completion/error is visible. Confirm the Gemini report is saved with structured diagnosis, roadmap, measured/missing telemetry and complete coding-agent prompt.
 8. Reload the page, reopen the saved run/report, copy the prompt, then delete the run and confirm its report is gone.
 9. Record real run/report IDs, result status and any error. Login-page smoke is not authenticated feature acceptance.
 10. If no secure tool can use an already-authenticated owner browser session without exposing passwords/session secrets, leave this stage explicitly pending rather than retrieving secret values or weakening authentication.
