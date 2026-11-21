@@ -1,81 +1,59 @@
 # New-chat continuation prompt — Standard SSC Model Arena / Arena Engineer
 
-Continue implementation and staging acceptance in `ashini-x/parmar-ai`. PR #409 is merged, E1–E5 code is in main, and the exact E1 migration is applied and ledger-verified in the isolated Arena staging D1. The remaining work is to deploy the Arena Worker through the explicit pre-applied-migration recovery path, verify the live Worker, then complete authenticated feature acceptance.
+Continue acceptance of the Standard SSC Model Arena Engineer in `ashini-x/parmar-ai`. PR #409 implemented and merged E1–E5. PR #410 recovered the D1 migration authorization issue and deployed the Arena staging Worker. The remaining work is authenticated feature acceptance, not another design or deployment exercise.
 
 ## Required source reading
 
-Read in full before further repository changes:
+Read completely before further repository changes:
 1. `AGENTS.md`
 2. `docs/STANDARD_SSC_MODEL_ARENA_ENGINEER_SPEC.md`
 3. `docs/STANDARD_SSC_MODEL_ARENA_STAGING_HANDOFF.md`
 4. This continuation prompt.
 5. `docs/README.md`
 
-Recheck current main, PRs, CI/workflows, exact deployment state and live Cloudflare Worker/D1 before acting. Never retrieve, print or expose any Cloudflare secret value.
+Recheck latest main, PRs, workflows, Cloudflare Worker version, D1 ledger/tables, routes and bindings before acting. Never retrieve, print or expose Cloudflare secret values.
 
 ## Current verified checkpoint — 2026-11-22 IST
 
-- PR #409 merged to main at `b88dbff3d76e7007034a6c653d287d0bfd5227d1`.
-- Merge subject: `[staging-only] Implement persisted Standard SSC Model Arena Engineer`.
-- PR #409 pre-merge Release validation `44941608109` passed; M14 compatibility `44941608045` passed; Cloudflare preview build `7b79bb2c-d6ce-44cb-830d-a5c0d89835ad` passed.
-- Main push Release run `44941931289`, M14 run `44941931397`, Arena staging deploy run `44941931365`. Recheck their final status.
-- Release production-scope classifier passed; production Worker deploy jobs were skipped.
-- Arena deploy run `44941931365`: target guard passed, Arena Wrangler dry-run passed, D1 migration step failed with Cloudflare API `7403` (“account is not valid or is not authorized to access this service”). Worker deploy and login smoke were skipped.
-- Dedicated staging D1: `parmar-ai-arena-staging`, ID `30df9bf6-e852-4f15-8fd7-43bd96cb1cdf`, APAC.
-- The failed migration had not partially applied. Direct D1 query showed 33 original tables and no migration ledger or Arena tables.
-- I applied the exact merged SQL migration directly through the connected Cloudflare account to that one dedicated D1. Post-write verification confirmed:
-  - `d1_migrations` row `0001_arena_engineer.sql`, `applied_at=2026-11-21 19:41:05` UTC.
-  - Tables `arena_runs` and `arena_engineer_reports`.
-  - No benchmark rows were created; no other D1 was touched.
-- The Arena Worker has not been deployed yet. Its latest live version remains 14 at 100% traffic.
-- The GitHub Actions Cloudflare token is present but the D1 query endpoint returned code 7403. No token or secret value was read. Future normal GitHub Actions migrations require D1 Read and D1 Write (D1 Edit) on that token.
-- Recovery branch `fix/arena-staging-preapplied-migration-recovery` is prepared. PR #410 will introduce a one-time `[arena-migration-applied]` commit marker and manual-dispatch option `migration_action=skip-already-applied`. Both skip only the already-applied migration step. Normal pushes and manual dispatches default to applying migrations.
+- Main after PR #409: `b88dbff3d76e7007034a6c653d287d0bfd5227d1`.
+- Main after PR #410: `72ffe1c50b2969d319fba8f3b873f9bf8c926dcb`.
+- PR #409 and PR #410 are merged.
+- PR #409 Release validation `44941608109`, M14 compatibility `44941608045`, and Cloudflare preview build `7b79bb2c-d6ce-44cb-830d-a5c0d89835ad` passed.
+- PR #410 Release validation `44942662102` and Cloudflare preview build `38c5df3d-6a4d-4102-b0e5-712cc23858ef` passed.
+- First Arena deploy attempt failed at D1 migration with code 7403 because the GitHub Actions token lacked access to the D1 query endpoint. No partial migration occurred.
+- The exact migration was applied through the connected Cloudflare account to only the dedicated Arena staging D1, then independently verified in the Wrangler migration ledger.
+- PR #410 merged with subject `[staging-only] [arena-migration-applied] Deploy Arena Engineer Worker after D1 schema verification`. Recovery marker skipped only the already-applied migration step; exact target guard and dry-run still ran.
+- Successful Arena staging deploy: https://github.com/ashini-x/parmar-ai/actions/runs/44942783069.
+- Live Arena Worker: `parmar-ai-arena-staging`, version 15, ID `660368c9-ad73-4261-a5b5-5a98283afbe6`, 100% traffic.
+- Admin login smoke passed: HTTP 200 with expected login page content.
+- Live runtime config: `ENVIRONMENT=staging`, `APP_VERSION=arena-staging-1`, `ARENA_ENGINEER_MODEL=gemini-3.8-flash`, `ARENA_ENGINEER_TIMEOUT_MS=90000`, `ARENA_ENGINEER_MAX_OUTPUT_TOKENS=8192`, `GEMINI_LOCATION=global`, `GEMINI_MODEL=gemini-3.8-flash`.
+- Live D1: `parmar-ai-arena-staging`, ID `30df9bf6-e852-4f15-8fd7-43bd96cb1cdf`; ledger records `0001_arena_engineer.sql`; tables `arena_runs` and `arena_engineer_reports` are present.
+- Runtime secret binding names were present in earlier settings reads, but no values were retrieved. No secret values were exposed.
+- The GitHub Actions Cloudflare token needs D1 Read/Write (D1 Edit) for future normal migration applies. The recovery marker is only for an already-applied and independently verified migration; do not reuse it for future migrations without that verification.
 
-## E1–E5 implementation already merged in PR #409
+## Merged implementation
 
-- Staging-only D1 migration and Wrangler migration directory.
-- Durable run records saved before exposing run IDs; bounded data and 90-day retention.
-- Judge accepts only the saved run ID, reads canonical D1 evidence and preserves blind A/B, rubric, model and tie policy.
-- Server-derived Engineer eligibility; no browser-supplied score or evidence is trusted.
-- Separate on-demand Gemini Engineer, structured report validation, prompt-injection boundary and saved diagnosis/coding-agent prompt.
-- History/detail/delete APIs, responsive UI, report reopening and copyable complete prompt.
-- Tests cover persistence/eligibility failure paths, fake browser evidence, auth/CSRF and production/staging boundaries.
-- Engineer is advisory-only; it never edits code, creates PRs or deploys.
+- Saved benchmark runs before returning an opaque run ID.
+- Blind judge accepts only the saved run ID, reloads canonical D1 evidence, preserves randomized anonymous A/B, judge model/thinking, rubric and tie rule, and persists the full scorecard.
+- Engineer reads only saved D1 evidence, rechecks eligibility on the backend, uses a separate on-demand Gemini request, validates structured diagnosis, and saves the full report plus coding-agent prompt.
+- Engineer is advisory and read-only; it cannot inspect/edit the repository, create PRs or deploy.
+- Saved history, report reopening, responsive report UI, prompt copy and delete are deployed.
+- Tests cover canonical persistence, forged browser judge data ignored, tie/win/loss/availability eligibility, D1 write failures, auth/CSRF and staging-only boundary.
 
-## Production safety — still mandatory
+## Production boundary
 
-The staging-only release scope prefix is required for any recovery merge. PR #409 demonstrated the classifier works: it passed, and production deployment jobs were skipped.
+No production Worker deployment, production D1 migration, production secrets/Queues/DOs, Telegram/student-facing behavior, production prompts or quotas were changed. PR #409 and PR #410 used the `[staging-only]` prefix. The production deployment jobs were excluded.
 
-The next recovery PR must squash-merge with an exact commit subject beginning:
-`[staging-only] [arena-migration-applied] `
+## Next task — authenticated acceptance
 
-The `[arena-migration-applied]` marker is an explicit assertion that the exact staging D1 migration has already been applied and its ledger row independently checked. The recovery deployment workflow must skip only the Wrangler migration step for that marked push, still validate the exact Worker/D1 target, still dry-run the staging config, and then deploy only `parmar-ai-arena-staging`. Ordinary pushes and manual dispatch default to normal migrations. Do not use the marker for any other migration or database.
+1. Use an approved authenticated owner/admin session at `https://parmar-ai-arena-staging.thenewtongs.workers.dev/admin/login`.
+2. Verify the Model Arena UI loads and mobile layout is usable.
+3. Generate a real Vertex/FreeModel comparison and confirm a saved run ID is created.
+4. Run the blind judge and verify the saved scorecard and provider-side remapping.
+5. Verify Engineer is disabled for unjudged, failed, tied, FreeModel-winning or unsaved results; confirm it is enabled only for the eligible saved Vertex win (or valid Vertex/FreeModel-availability-failure case).
+6. Click Engineer and verify the Gemini report is saved, including structured diagnosis, roadmap, measured/missing telemetry and complete coding-agent prompt.
+7. Reload the page, reopen the saved run/report, copy the prompt, then delete the run and confirm its report is gone.
+8. Record real run/report IDs, result status and any error. Login-page smoke is not authenticated feature acceptance.
+9. If no secure tool can use an already-authenticated owner browser session without exposing passwords/session secrets, leave this stage explicitly pending rather than retrieving secret values or weakening authentication.
 
-## Next execution — continue autonomously
-
-1. Recheck PR #410 branch/CI status. It should contain only the Arena deploy workflow recovery condition and synchronized docs.
-2. Create/maintain PR #410 and wait for Release validation, M14 compatibility, and Cloudflare preview build to pass.
-3. Squash-merge PR #410 with commit subject beginning exactly `[staging-only] [arena-migration-applied] `; verify no changed path falls outside the staging-only release allowlist.
-4. Confirm main-branch Arena deployment workflow:
-   - exact staging Worker and D1 target guard passes;
-   - Arena Worker config dry-run passes;
-   - migration step is skipped only because the explicit marker was present and the D1 ledger was already independently verified;
-   - staging Worker deploy succeeds;
-   - admin login page smoke returns HTTP 200.
-5. Re-read Cloudflare Worker version/traffic/settings and D1 schema/ledger. Confirm `arena_runs` and `arena_engineer_reports` remain on the dedicated D1, migration row remains present, and only the Arena Worker version advanced.
-6. Check the main Release validation result. Production-scope classifier must be successful with production deploy jobs skipped.
-7. Do not call the workflow “fully accepted” based only on login smoke. Complete authenticated generation → persisted judge → eligibility → Engineer → saved report → reopen/copy → delete only via an approved authenticated session. Do not read runtime secret values or weaken admin auth. If the available tools cannot securely use an owner-authenticated browser session, record precisely that gate as pending.
-8. Update the spec, handoff, continuation prompt and README with the exact PR #410 result, merge SHA, workflow IDs, deployed Worker version, D1 schema and remaining owner acceptance.
-
-## Acceptance reporting
-
-Keep these separate:
-- PR #409 CI/merge.
-- E1 D1 migration applied and ledger verified.
-- PR #410 recovery CI/merge.
-- Main Arena workflow migration skip due explicit marker.
-- Staging Worker deploy and login smoke.
-- Live Cloudflare Worker/D1 verification.
-- Authenticated real generation/judge/Engineer/report acceptance.
-
-The owner authorized autonomous implementation, tests, PR creation, merge and staging-only deployment. Do not ask the owner to run routine GitHub workflows or make any production changes.
+The owner already authorized implementation, tests, PRs, merges and staging-only deployment. Do not repeat those completed tasks or ask the owner to run routine workflows. The current remaining gate is the real authenticated Arena → Judge → Engineer acceptance.
