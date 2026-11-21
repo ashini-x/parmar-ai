@@ -12,6 +12,7 @@ export default defineConfig({
       "test/brvin-admin-script.node.test.ts",
       "test/brvin-m15-passage-qrels-validator.node.test.mjs",
       "test/production-release-acceptance.node.test.mjs",
+      "test/arena-engineer-ui.node.test.ts",
     ],
   },
 });
