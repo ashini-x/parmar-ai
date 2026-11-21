@@ -375,6 +375,7 @@ describe("Standard SSC Model Arena blind Gemini judge", () => {
       FREEMODEL_PRIMARY_MODEL: "claude-sonnet-5-5",
     } as unknown as Env;
 
+    let judgeOrderSpy: { mockRestore: () => void } | undefined;
     try {
       const response = await handleArenaRun(
         env,
@@ -403,7 +404,7 @@ describe("Standard SSC Model Arena blind Gemini judge", () => {
 
       // Fix only this test's blind A/B draw so Candidate A maps to Left/Vertex.
       // Production still uses crypto-secure randomization for every judge request.
-      const judgeOrderSpy = vi.spyOn(crypto, "getRandomValues").mockImplementation((array) => {
+      judgeOrderSpy = vi.spyOn(crypto, "getRandomValues").mockImplementation((array) => {
         new Uint8Array(array.buffer as ArrayBuffer, array.byteOffset, array.byteLength)[0] = 0;
         return array;
       });
@@ -508,7 +509,7 @@ describe("Standard SSC Model Arena blind Gemini judge", () => {
       expect(judge.timings.totalMs).toBeGreaterThanOrEqual(judge.timings.inferenceMs);
       expect(judge.latencyMs).toBeCloseTo(judge.timings.totalMs, 0);
     } finally {
-      judgeOrderSpy.mockRestore();
+      judgeOrderSpy?.mockRestore();
       invalidateGoogleAccessToken("arena-judge-access-token");
     }
   });
