@@ -83,7 +83,7 @@ describe("Arena staging Worker route isolation", () => {
   });
 
 
-  it("protects on-demand judging with admin auth, same-origin and staging-only checks", async () => {
+  it("protects durable judging with admin auth, same-origin and staging-only checks", async () => {
     const env = {
       ENVIRONMENT: "staging",
       ADMIN_DASHBOARD_USER: "arena-admin",
@@ -104,15 +104,9 @@ describe("Arena staging Worker route isolation", () => {
     const cookie = login.headers.get("set-cookie")?.split(";")[0] ?? "";
 
     const payload = {
-      question: "What does Article 17 of the Constitution abolish?",
-      recentConversation: [],
-      leftPacket: {
-        responseMode: "text",
-        answer: "Article 17 abolishes untouchability.",
-        sscTakeaway: "Article 17 abolishes untouchability.",
-        answerScope: "ssc_ga_gs",
-      },
-      rightPacket: null,
+      runId: "550e8400-e29b-41d4-a716-446655440000",
+      question: "Forged browser evidence must be ignored.",
+      leftPacket: { answer: "Forged candidate answer" },
     };
 
     const unauthenticated = await worker.fetch(
@@ -147,12 +141,9 @@ describe("Arena staging Worker route isolation", () => {
       env,
       context,
     );
-    expect(accepted.status).toBe(200);
-    expect(await accepted.json()).toMatchObject({
-      ok: true,
-      judge: { mode: "availability_only", winner: "left" },
-      persistence: "stateless",
-    });
+    expect(accepted.status).toBe(503);
+    expect(await accepted.json()).toMatchObject({ ok: false, error: "arena_staging_database_unavailable" });
+    // The judge fails closed until the dedicated staging D1 binding is present.
     expect(env.DB).toBeUndefined();
 
     const productionEnv = { ...env, ENVIRONMENT: "production" } as Env;
@@ -166,6 +157,93 @@ describe("Arena staging Worker route isolation", () => {
       context,
     );
     expect(productionResponse.status).toBe(404);
+  });
+
+
+  it("protects Engineer, history and run deletion behind the staging admin boundary", async () => {
+    const env = {
+      ENVIRONMENT: "staging",
+      ADMIN_DASHBOARD_USER: "arena-admin",
+      ADMIN_DASHBOARD_PASSWORD: "arena-test-password",
+      ADMIN_SESSION_SECRET: "arena-test-session-secret",
+    } as Env;
+    const origin = "https://arena-staging.example.workers.dev";
+    const runId = "550e8400-e29b-41d4-a716-446655440000";
+    const login = await worker.fetch(
+      new Request(origin + "/admin/login", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ username: "arena-admin", password: "arena-test-password" }),
+      }),
+      env,
+      context,
+    );
+    expect(login.status).toBe(302);
+    const cookie = login.headers.get("set-cookie")?.split(";")[0] ?? "";
+
+    const noSession = await worker.fetch(
+      new Request(origin + "/admin/api/arena/engineer", {
+        method: "POST",
+        headers: { "content-type": "application/json", Origin: origin },
+        body: JSON.stringify({ runId }),
+      }),
+      env,
+      context,
+    );
+    expect(noSession.status).toBe(401);
+
+    const wrongOrigin = await worker.fetch(
+      new Request(origin + "/admin/api/arena/engineer", {
+        method: "POST",
+        headers: { "content-type": "application/json", Cookie: cookie, Origin: "https://attacker.example" },
+        body: JSON.stringify({ runId }),
+      }),
+      env,
+      context,
+    );
+    expect(wrongOrigin.status).toBe(403);
+
+    const blockedWithoutDb = await worker.fetch(
+      new Request(origin + "/admin/api/arena/engineer", {
+        method: "POST",
+        headers: { "content-type": "application/json", Cookie: cookie, Origin: origin },
+        body: JSON.stringify({ runId, score: 100, candidate: { answer: "browser-supplied evidence" } }),
+      }),
+      env,
+      context,
+    );
+    expect(blockedWithoutDb.status).toBe(503);
+    expect(await blockedWithoutDb.json()).toMatchObject({ ok: false, error: "arena_staging_database_unavailable" });
+
+    const history = await worker.fetch(
+      new Request(origin + "/admin/api/arena/runs", { headers: { Cookie: cookie } }),
+      env,
+      context,
+    );
+    expect(history.status).toBe(503);
+
+    const deleteWrongOrigin = await worker.fetch(
+      new Request(origin + "/admin/api/arena/runs/" + runId, {
+        method: "DELETE",
+        headers: { "content-type": "application/json", Cookie: cookie, Origin: "https://attacker.example" },
+        body: "{}",
+      }),
+      env,
+      context,
+    );
+    expect(deleteWrongOrigin.status).toBe(403);
+
+    const productionEnv = { ...env, ENVIRONMENT: "production" } as Env;
+    const productionEngineer = await worker.fetch(
+      new Request(origin + "/admin/api/arena/engineer", {
+        method: "POST",
+        headers: { "content-type": "application/json", Cookie: cookie, Origin: origin },
+        body: JSON.stringify({ runId }),
+      }),
+      productionEnv,
+      context,
+    );
+    expect(productionEngineer.status).toBe(404);
   });
 
   it.each([
