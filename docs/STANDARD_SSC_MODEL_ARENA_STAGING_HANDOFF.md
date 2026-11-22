@@ -566,3 +566,16 @@ PR CI, merge, staging deployment and real authenticated browser acceptance are p
 - Current saved history: 5 runs and 2 v1 report attempts. The eligible blind run `34cd4b8d-648d-4990-93db-558023f123c9` (Vertex 99, FreeModel 88) still has a v1 report `21924655-79fc-4517-ac7d-78623ffcd20f` marked running from before the 15-minute recovery threshold. The v1 report on run `15b38702-753c-4a1d-bfc8-6e812625990d` remains failed. No v2 report has yet been verified.
 - Next: open the eligible saved run in the authenticated staging UI and click **Retry stale Engineer request** once. Confirm the old v1 running report becomes `engineer_stale_recovered`, the new report completes, its coding-agent prompt reopens and copies correctly, then test deletion.
 - No owner-authenticated browser is connected to this assistant session. Do not claim v2 report or full UI acceptance passed until the owner-authenticated flow supplies real persisted IDs and outcomes.
+
+
+## 20. Staging Auto-Router budget and telemetry — implementation PR pending (2026-11-22)
+
+A narrowly scoped routing/measurement improvement is being implemented on branch feat/arena-aut-router-budget-telemetry from main 00e2b2bfa97336bba3950345bb98ea766c7a2a3d.
+
+- The Arena caller explicitly requests a 15,000 ms cumulative budget for staging Auto mode, beginning before model-catalogue lookup. Per-model attempts are capped at 8,000 ms and use the remaining budget when less time remains.
+- The policy is ignored outside ENVIRONMENT=staging and for pinned-model requests. Production Telegram behavior and its 15,000 ms per-model timeout are unchanged.
+- Candidate order, existing per-model cooldowns, shared production prompt text, AnswerPacket validation, blind judge and persisted schema are unchanged.
+- Per-attempt telemetry will persist measured model ID/outcome/duration/timeout/safe error metadata. Vertex candidate telemetry records authentication and request/response processing timings; non-applicable router timing remains null.
+- No production or D1 migration is needed. The Arena deploy workflow path filter adds only the two AI source files so their changes trigger the isolated Arena Worker rollout.
+- The study-plan prompt/metadata diagnosis remains deferred: changing the shared student system instruction or sanitizer would alter production student-facing behavior, which is outside this staging-only task. The single benchmark does not justify a global prompt rewrite.
+- CI, dry-runs, repeated benchmark batches and staging deploy have not yet run for this branch. Do not infer latency improvement from the configured cap.

@@ -1,6 +1,6 @@
 # New-chat continuation prompt — Standard SSC Model Arena / Arena Engineer
 
-Continue acceptance of the Standard SSC Model Arena Engineer in `ashini-x/parmar-ai`. PR #409 implemented E1–E5, PR #412 added the progress/retry UI, and PR #415 implemented Engineer v2 output reliability plus stale-report recovery. PR #416 deployed v2 as isolated Arena staging Worker v17 at 100% traffic after safely skipping only the already-applied, ledger-verified E1 migration. Deployment and login smoke are complete; the remaining task is authenticated stale-run recovery and v2 report acceptance.
+Continue work on the Standard SSC Model Arena in ashini-x/parmar-ai. Engineer v2 is deployed as isolated Arena staging Worker v17 at 100%; authenticated stale-run recovery and report acceptance remain open. The next implementation branch is feat/arena-aut-router-budget-telemetry, based on main 00e2b2bfa97336bba3950345bb98ea766c7a2a3d. It adds a 15-second cumulative budget (including catalogue lookup) and 8-second per-attempt ceiling only for staging Arena Auto mode, safe per-attempt telemetry, and Vertex auth/inference timing. Production student routing, prompt text, schema, judge and D1 are not changed. The PR and test/deploy outcomes must be rechecked live rather than inferred from this draft handoff.
 
 ## Required source reading
 
@@ -88,3 +88,13 @@ The owner already authorized implementation, tests, PRs, merges and staging-only
 - Existing acceptance target: run `34cd4b8d-648d-4990-93db-558023f123c9`, eligible blind Vertex win 99–88; stale v1 report `21924655-79fc-4517-ac7d-78623ffcd20f`. Use the v17 **Retry stale Engineer request** control once. Verify a new completed v2 report and reopen/copy/delete behavior.
 - Current D1 metadata still shows 5 runs and 2 v1 reports; no v2 report success is verified yet.
 - No owner-authenticated browser is attached to this assistant session. Never retrieve passwords/cookies or weaken auth to simulate acceptance.
+ 
+
+## Latest implementation update — bounded staging Auto-Router (2026-11-22)
+
+- Branch: feat/arena-aut-router-budget-telemetry; base main: 00e2b2bfa97336bba3950345bb98ea766c7a2a3d.
+- Source change: staging Arena Auto mode receives a 15,000 ms cumulative wall-clock budget starting before catalogue lookup. Each candidate attempt is capped at 8,000 ms or the remaining budget, whichever is lower. Production Auto mode and all pinned-model calls ignore these options and retain the existing 15,000 ms per-model timeout.
+- Per-attempt FreeModel telemetry records model ID, result, duration, effective timeout, safe error code and status. Vertex Arena telemetry records authentication and request/response validation time by attempt; router time remains null for Vertex.
+- Shared production prompt builder, system instruction, AnswerPacket schema/sanitizer, blind judge and D1 contract remain unchanged. Study-plan prompt/metadata changes are deliberately deferred because they would change production student behavior and the single run is not a sufficient quality sample.
+- Tests/docs and the Arena deploy path filter are being updated on the branch. Re-run all CI and staging dry-runs after the latest branch head is confirmed.
+- Authenticated Engineer v2 acceptance for stale run 34cd4b8d-648d-4990-93db-558023f123c9 remains a separate open gate; this implementation does not substitute for that acceptance.

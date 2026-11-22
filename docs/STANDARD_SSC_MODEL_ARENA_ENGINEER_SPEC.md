@@ -521,3 +521,32 @@ After every material update, including design decisions, schema changes, endpoin
 - The old saved history still has five judged runs and two v1 Engineer attempts. Run `34cd4b8d-648d-4990-93db-558023f123c9` is a blind, eligible Vertex win (99–88) with a stale v1 Engineer request and report `21924655-79fc-4517-ac7d-78623ffcd20f` still marked running. The v1 attempt on run `15b38702-753c-4a1d-bfc8-6e812625990d` remains failed with the old generic output-validation code. No v2 report has been run or verified yet.
 - Immediate acceptance: open the saved run `34cd4b8d-648d-4990-93db-558023f123c9` in the authenticated staging Arena UI. Its Engineer state is older than the 15-minute stale threshold, so v17 should show **Retry stale Engineer request** and **Refresh saved run**. Click the stale retry once. Verify the old running report is marked `engineer_stale_recovered`, a new v2 report row is created, the result becomes completed, and the full coding-agent prompt can be reopened and copied. Do not treat deployment/login smoke as model acceptance.
 - This session has no attached signed-in owner browser or browser/session connector. No credentials/cookies or secret values were retrieved. Keep authenticated UI acceptance open until the real v2 report ID and successful reopen/copy outcome are observed.
+
+
+## 20. Staging Auto-Router budget and latency telemetry — implementation branch (2026-11-22)
+
+The first code change following the v2 Engineer deployment is intentionally limited to measurable routing latency and telemetry. It does not claim an answer-quality improvement.
+
+### Accepted implementation
+
+- Arena staging Auto mode supplies an explicit 15,000 ms cumulative wall-clock budget that starts before FreeModel catalogue lookup. The budget therefore includes cold catalogue latency and every attempted candidate.
+- Each staging Auto model attempt is capped at 8,000 ms, further reduced to the remaining cumulative budget. The existing curated model order, candidate eligibility, per-model cooldown and AnswerPacket validation remain unchanged.
+- The policy is enforced only when ENVIRONMENT equals staging, the target is auto, and the Arena explicitly supplies the two bounded options. Production Telegram Auto routing and all pinned-model calls retain the existing 15,000 ms per-model timeout and no cumulative budget.
+- Per-attempt telemetry records model ID, outcome, measured duration, effective timeout, safe failure code and HTTP status. Cooldown skips are recorded as zero-duration skips, not as attempted inference.
+- Auto failure after consuming the budget returns the safe router_budget_exhausted code and the measured attempt list. It does not claim that a provider was unhealthy beyond the recorded timeout/error.
+- FreeModel model latency is the sum of measured attempted-model durations; the remaining wall time is reported as catalogue/routing overhead without inventing separate sub-stages.
+- Vertex Arena candidate telemetry now records authentication duration and measured request/response parsing/validation duration for every attempt, including retry failures when available. routerAndFailoverLatencyMs remains null for Vertex because it has no FreeModel router stage.
+- The staging deployment workflow now watches src/ai/freemodel.ts and src/ai/gemini.ts, ensuring these Arena-only changes redeploy only the dedicated staging Worker.
+
+### Deliberately deferred
+
+- No shared SYSTEM_INSTRUCTION, production user-prompt builder or AnswerPacket sanitizer changes were made. Vertex and FreeModel continue to receive identical production-built prompt text. Changing study-plan rules or nextRevisionTopic globally would affect production student behavior and cannot be folded into this zero-production-impact optimization.
+- The Static GK/Art & Culture omission, score target and meta-strategy revision topic remain a one-run quality diagnosis, not a verified general defect. Prompt revisions require a separately approved production-prompt change or a formally designed parity-preserving Arena experiment.
+- No shared/global circuit breaker was introduced. The existing per-model isolate-local cooldown remains unchanged; cross-isolate persistence or provider-family grouping needs independent evidence and a dedicated design.
+
+### Validation status
+
+- Focused tests are added for the 15-second aggregate Auto budget, the 8-second first-attempt/remaining-budget behavior, unchanged pinned-model timeout, and per-attempt Arena telemetry.
+- Full typecheck, full Vitest, Node suite, formatting, four Worker dry-runs, repeated representative Arena comparisons, CI and staging deployment remain pending until the branch is pushed as a PR.
+- No live benchmark has yet measured a before/after latency change. The budget is an enforced upper bound for inference routing work, not a claimed measured speedup.
+- No production Worker, prompt, D1, secret, Queue, Durable Object, binding, quota or Telegram behavior is changed.
