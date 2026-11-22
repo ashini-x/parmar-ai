@@ -125,6 +125,15 @@ export interface FreeModelTokenMetrics {
   totalTokens: number;
 }
 
+export interface FreeModelAttemptTelemetry {
+  modelId: string;
+  outcome: "completed" | "failed" | "cooldown_skipped";
+  durationMs: number;
+  timeoutMs: number;
+  errorCode?: string;
+  status?: number | null;
+}
+
 export interface FreeModelGenerationResult {
   packet: AnswerPacket;
   modelUsed: string;
@@ -135,6 +144,7 @@ export interface FreeModelGenerationResult {
   jsonMode: boolean;
   thinkingEffort: string;
   failoverModels: string[];
+  attempts: FreeModelAttemptTelemetry[];
 }
 
 export interface FreeModelGenerationInput {
@@ -143,6 +153,10 @@ export interface FreeModelGenerationInput {
   profileContext: ProfileContext;
   requestedQuizCount: number;
   targetModel?: string;
+  /** Arena-only Auto routing wall-clock budget. Ignored outside staging and for pinned models. */
+  routerBudgetMs?: number;
+  /** Arena-only per-attempt timeout ceiling. Ignored outside staging and for pinned models. */
+  modelTimeoutMs?: number;
 }
 
 interface ModelCooldown {
@@ -156,6 +170,7 @@ export class FreeModelError extends Error {
   readonly status: number | null;
   readonly modelId?: string;
   readonly cooldownUntil?: number;
+  attempts: FreeModelAttemptTelemetry[] = [];
 
   constructor(
     code: string,
@@ -473,10 +488,11 @@ async function completeModel(
   profileContext: ProfileContext,
   requestedQuizCount: number,
   baseUrl: string,
+  timeoutMs = MODEL_REQUEST_TIMEOUT_MS,
 ): Promise<FreeModelGenerationResult> {
   const startedAt = performance.now();
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), MODEL_REQUEST_TIMEOUT_MS);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
   const jsonMode = supportsFreeModelJsonMode(model);
   try {
     let response: Response;
@@ -560,6 +576,7 @@ async function completeModel(
       jsonMode,
       thinkingEffort: "Provider-managed; FreeModel exposes no comparable effort field in this response.",
       failoverModels: [],
+      attempts: [],
     };
   } catch (error) {
     if (error instanceof FreeModelError) throw error;
@@ -589,11 +606,28 @@ export async function generateFreeModelAnswer(
   env: Env,
   input: FreeModelGenerationInput,
 ): Promise<FreeModelGenerationResult> {
+  const routerStartedAt = performance.now();
   const baseUrl = baseUrlFor(env);
-  const catalog = await getFreeModelCatalog(env);
   const primaryModel = primaryModelFor(env);
   const targetModel = input.targetModel?.trim();
   const autoMode = !targetModel || targetModel === "auto";
+  // This bounded policy is deliberately opt-in and staging-only. Telegram's
+  // production Auto-Router and every pinned-model request retain their existing
+  // per-model timeout and failover behavior.
+  const arenaAutoMode = env.ENVIRONMENT === "staging" && autoMode;
+  const requestedBudget = Number(input.routerBudgetMs);
+  const routerBudgetMs = arenaAutoMode && Number.isFinite(requestedBudget) && requestedBudget > 0
+    ? Math.floor(requestedBudget)
+    : null;
+  const requestedAttemptTimeout = Number(input.modelTimeoutMs);
+  const modelTimeoutMs = arenaAutoMode && Number.isFinite(requestedAttemptTimeout) && requestedAttemptTimeout > 0
+    ? Math.min(MODEL_REQUEST_TIMEOUT_MS, Math.floor(requestedAttemptTimeout))
+    : MODEL_REQUEST_TIMEOUT_MS;
+  const routerDeadline = routerBudgetMs === null ? null : routerStartedAt + routerBudgetMs;
+
+  // The aggregate budget starts before catalogue lookup, so cold catalogue
+  // latency cannot silently extend the user-facing Auto-Router budget.
+  const catalog = await getFreeModelCatalog(env);
   const candidates = autoMode
     ? autoRouterModels(catalog.models, primaryModel)
     : catalog.models.filter((model) => model.id === targetModel);
@@ -611,21 +645,43 @@ export async function generateFreeModelAnswer(
 
   const failoverModels: string[] = [];
   const failures: FreeModelError[] = [];
+  const attempts: FreeModelAttemptTelemetry[] = [];
+  let budgetExhausted = false;
   for (const model of candidates) {
     const cooldown = currentCooldown(baseUrl, model.id);
     if (cooldown) {
       failoverModels.push(model.id + " (cooling down)");
+      attempts.push({
+        modelId: model.id,
+        outcome: "cooldown_skipped",
+        durationMs: 0,
+        timeoutMs: 0,
+      });
       if (!autoMode) {
-        throw new FreeModelError(
+        const error = new FreeModelError(
           "model_cooldown",
           "The selected model is temporarily cooling down after a provider failure.",
           cooldown.status,
           model.id,
           cooldown.until,
         );
+        error.attempts = attempts;
+        throw error;
       }
       continue;
     }
+
+    const remainingBudgetMs = routerDeadline === null
+      ? modelTimeoutMs
+      : Math.floor(routerDeadline - performance.now());
+    if (routerDeadline !== null && remainingBudgetMs <= 0) {
+      budgetExhausted = true;
+      break;
+    }
+    const attemptTimeoutMs = routerDeadline === null
+      ? modelTimeoutMs
+      : Math.max(1, Math.min(modelTimeoutMs, remainingBudgetMs));
+    const attemptStartedAt = performance.now();
 
     try {
       const result = await completeModel(
@@ -636,12 +692,30 @@ export async function generateFreeModelAnswer(
         input.profileContext,
         input.requestedQuizCount,
         baseUrl,
+        attemptTimeoutMs,
       );
-      return { ...result, failoverModels };
+      attempts.push({
+        modelId: model.id,
+        outcome: "completed",
+        durationMs: Math.round((performance.now() - attemptStartedAt) * 100) / 100,
+        timeoutMs: attemptTimeoutMs,
+      });
+      return { ...result, failoverModels, attempts };
     } catch (error) {
       const failure = error instanceof FreeModelError
         ? error
         : new FreeModelError("upstream_error", "FreeModel inference failed.", null, model.id);
+      const durationMs = Math.round((performance.now() - attemptStartedAt) * 100) / 100;
+      attempts.push({
+        modelId: model.id,
+        outcome: "failed",
+        durationMs,
+        timeoutMs: attemptTimeoutMs,
+        errorCode: failure.code,
+        status: failure.status,
+      });
+      failure.attempts = attempts.slice();
+
       if (failure.code === "insufficient_funds" || failure.status === 402) {
         throw failure;
       }
@@ -652,19 +726,30 @@ export async function generateFreeModelAnswer(
       failures.push(failure);
       failoverModels.push(model.id + " (" + failure.code + ")");
       if (!autoMode) {
-        throw new FreeModelError(
+        const pinnedFailure = new FreeModelError(
           failure.code,
           failure.message,
           failure.status,
           model.id,
           until,
         );
+        pinnedFailure.attempts = attempts.slice();
+        throw pinnedFailure;
       }
     }
   }
 
+  if (budgetExhausted || (routerDeadline !== null && performance.now() >= routerDeadline)) {
+    const error = new FreeModelError(
+      "router_budget_exhausted",
+      "FreeModel Auto-Router reached its staging inference budget before another model attempt could start.",
+    );
+    error.attempts = attempts;
+    throw error;
+  }
+
   const lastFailure = failures[failures.length - 1];
-  throw new FreeModelError(
+  const error = new FreeModelError(
     "all_models_unavailable",
     lastFailure
       ? "All active FreeModel candidates are unavailable or cooling down."
@@ -673,6 +758,8 @@ export async function generateFreeModelAnswer(
     lastFailure?.modelId,
     lastFailure?.cooldownUntil,
   );
+  error.attempts = attempts;
+  throw error;
 }
 
 /**
