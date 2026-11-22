@@ -135,12 +135,14 @@ describe("FreeModel Model Arena adapter", () => {
       });
     }));
 
-    const pending = generateFreeModelAnswer(baseEnv, {
+    const pending = generateFreeModelAnswer({ ...baseEnv, ENVIRONMENT: "staging" } as Env, {
       question: "Explain Article 17 and its significance.",
       userPrompt: "Production-built user prompt.",
       profileContext,
       requestedQuizCount: 1,
       targetModel: modelA.id,
+      routerBudgetMs: 1_000,
+      modelTimeoutMs: 1_000,
     });
     const expectedTimeout = expect(pending).rejects.toMatchObject({ code: "timeout", modelId: modelA.id });
 
@@ -150,6 +152,100 @@ describe("FreeModel Model Arena adapter", () => {
     expect(inferenceSignal?.aborted).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
     await expectedTimeout;
+  });
+
+  it("caps staging Auto-Router attempts within one 15-second budget", async () => {
+    vi.useFakeTimers();
+    const attempted: Array<{ model: string; startedAt: number }> = [];
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith("/models")) {
+        return new Promise<Response>((resolve) => {
+          setTimeout(() => resolve(catalog([modelA, modelB])), 2_000);
+        });
+      }
+      const body = JSON.parse(String(init?.body)) as { model: string };
+      attempted.push({ model: body.model, startedAt: performance.now() });
+      const signal = init?.signal as AbortSignal;
+      return new Promise<Response>((_resolve, reject) => {
+        signal.addEventListener("abort", () => {
+          const error = new Error("Aborted");
+          error.name = "AbortError";
+          reject(error);
+        }, { once: true });
+      });
+    }));
+
+    const startedAt = performance.now();
+    const pending = generateFreeModelAnswer(
+      { ...baseEnv, ENVIRONMENT: "staging" } as Env,
+      {
+        question: "Explain Fundamental Rights.",
+        userPrompt: "Production-built user prompt.",
+        profileContext,
+        requestedQuizCount: 1,
+        targetModel: "auto",
+        routerBudgetMs: 15_000,
+        modelTimeoutMs: 8_000,
+      },
+    );
+    const expectedBudgetFailure = expect(pending).rejects.toMatchObject({
+      code: "router_budget_exhausted",
+      attempts: [
+        { modelId: modelA.id, outcome: "failed", timeoutMs: 8_000, errorCode: "timeout" },
+        { modelId: modelB.id, outcome: "failed", timeoutMs: 5_000, errorCode: "timeout" },
+      ],
+    });
+
+    await vi.advanceTimersByTimeAsync(0);
+    expect(attempted).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(attempted.map((item) => item.model)).toEqual([modelA.id]);
+    await vi.advanceTimersByTimeAsync(8_000);
+    expect(attempted.map((item) => item.model)).toEqual([modelA.id, modelB.id]);
+    await vi.advanceTimersByTimeAsync(4_999);
+    expect(attempted).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(1);
+    await expectedBudgetFailure;
+
+    expect(performance.now() - startedAt).toBe(15_000);
+    expect(getFreeModelCooldownStateForTests().size).toBe(2);
+  });
+
+  it("ignores Arena router budget options outside staging", async () => {
+    vi.useFakeTimers();
+    let inferenceSignal: AbortSignal | undefined;
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith("/models")) return Promise.resolve(catalog([modelA]));
+      inferenceSignal = init?.signal as AbortSignal;
+      return new Promise<Response>((_resolve, reject) => {
+        inferenceSignal?.addEventListener("abort", () => {
+          const error = new Error("Aborted");
+          error.name = "AbortError";
+          reject(error);
+        }, { once: true });
+      });
+    }));
+
+    const pending = generateFreeModelAnswer(baseEnv, {
+      question: "Explain Fundamental Rights.",
+      userPrompt: "Production-built user prompt.",
+      profileContext,
+      requestedQuizCount: 1,
+      targetModel: "auto",
+      routerBudgetMs: 1_000,
+      modelTimeoutMs: 1_000,
+    });
+    const expectedDefaultTimeout = expect(pending).rejects.toMatchObject({
+      code: "all_models_unavailable",
+      attempts: [{ modelId: modelA.id, outcome: "failed", timeoutMs: 15_000, errorCode: "timeout" }],
+    });
+
+    await vi.advanceTimersByTimeAsync(0);
+    expect(inferenceSignal).toBeDefined();
+    await vi.advanceTimersByTimeAsync(14_999);
+    expect(inferenceSignal?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await expectedDefaultTimeout;
   });
 
   it("detects json_mode only when the active model advertises it", () => {
