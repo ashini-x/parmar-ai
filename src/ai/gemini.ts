@@ -258,9 +258,17 @@ export const RESPONSE_SCHEMA = {
   ],
 } as const;
 
+export interface GeminiAttemptTimings {
+  authenticationMs: number | null;
+  inferenceMs: number | null;
+  totalMs: number;
+}
+
 export class GeminiError extends Error {
   status?: number;
   retryable: boolean;
+  timings?: GeminiAttemptTimings;
+  attemptTimings?: GeminiAttemptTimings[];
 
   usageRecords: AiUsageRecord[];
 
@@ -445,16 +453,26 @@ async function requestVertexGemini(
   bookContext?: FatmanBookContext,
   sourceContext?: GroundedGeminiSourceContext,
   userPromptOverride?: string,
-): Promise<{ packet: AnswerPacket; usage: AiUsageRecord }> {
+): Promise<{ packet: AnswerPacket; usage: AiUsageRecord; timings: GeminiAttemptTimings }> {
+  const requestStartedAt = performance.now();
+  let authenticationMs: number | null = null;
+  let inferenceStartedAt: number | null = null;
   let accessToken: string;
 
+  const authenticationStartedAt = performance.now();
   try {
     accessToken = await getGoogleAccessToken(env);
+    authenticationMs = Math.round((performance.now() - authenticationStartedAt) * 100) / 100;
   } catch (error) {
-    if (error instanceof GoogleAuthError) {
-      throw new GeminiError(error.message, error.status, error.retryable);
-    }
-    throw error;
+    const mapped = error instanceof GoogleAuthError
+      ? new GeminiError(error.message, error.status, error.retryable)
+      : new GeminiError(error instanceof Error ? error.message : String(error), undefined, true);
+    mapped.timings = {
+      authenticationMs: Math.round((performance.now() - authenticationStartedAt) * 100) / 100,
+      inferenceMs: null,
+      totalMs: Math.round((performance.now() - requestStartedAt) * 100) / 100,
+    };
+    throw mapped;
   }
 
   const controller = new AbortController();
@@ -524,6 +542,7 @@ async function requestVertexGemini(
     const requestEndpoint = onPartialAnswer
       ? endpoint.replace(":generateContent", ":streamGenerateContent?alt=sse")
       : endpoint;
+    inferenceStartedAt = performance.now();
     const response = await fetch(requestEndpoint, {
       method: "POST",
       headers: {
@@ -625,15 +644,32 @@ async function requestVertexGemini(
     }
     sanitized.thinkingLevelUsed = thinkingLevel;
     sanitized.grounded = grounded;
-    return { packet: sanitized, usage };
+    return {
+      packet: sanitized,
+      usage,
+      timings: {
+        authenticationMs,
+        inferenceMs: Math.round((performance.now() - (inferenceStartedAt ?? performance.now())) * 100) / 100,
+        totalMs: Math.round((performance.now() - requestStartedAt) * 100) / 100,
+      },
+    };
   } catch (error) {
-    if (error instanceof GeminiError) throw error;
-
-    if (error instanceof Error && error.name === "AbortError") {
-      throw new GeminiError(`Vertex AI request timed out after ${timeoutMs}ms.`, undefined, true);
+    const now = performance.now();
+    const timings: GeminiAttemptTimings = {
+      authenticationMs,
+      inferenceMs: inferenceStartedAt === null ? null : Math.round((now - inferenceStartedAt) * 100) / 100,
+      totalMs: Math.round((now - requestStartedAt) * 100) / 100,
+    };
+    if (error instanceof GeminiError) {
+      error.timings = timings;
+      throw error;
     }
 
-    throw new GeminiError(error instanceof Error ? error.message : String(error), undefined, true);
+    const mapped = error instanceof Error && error.name === "AbortError"
+      ? new GeminiError(`Vertex AI request timed out after ${timeoutMs}ms.`, undefined, true)
+      : new GeminiError(error instanceof Error ? error.message : String(error), undefined, true);
+    mapped.timings = timings;
+    throw mapped;
   } finally {
     clearTimeout(timeout);
   }
@@ -770,7 +806,7 @@ export async function generateGeminiArenaAnswer(
   question: string,
   profile: ProfileContext,
   sharedUserPrompt: string,
-): Promise<GeminiGenerationResult> {
+): Promise<GeminiGenerationResult & { attemptTimings: GeminiAttemptTimings[] }> {
   const projectId = env.GCP_PROJECT_ID?.trim();
   const normalizedQuestion = question.trim();
   if (!projectId) throw new GeminiError("Google Cloud project ID is not configured.");
@@ -795,10 +831,11 @@ export async function generateGeminiArenaAnswer(
     isGroundingEnabled(env);
   const requestedQuizCount = resolveRequestedQuizCount(normalizedQuestion, profile);
   if (requiresMcqTopicClarification(normalizedQuestion, profile)) {
-    return { packet: makeMcqTopicClarificationPacket(requestedQuizCount), usage: [] };
+    return { packet: makeMcqTopicClarificationPacket(requestedQuizCount), usage: [], attemptTimings: [] };
   }
 
   const usageRecords: AiUsageRecord[] = [];
+  const attemptTimings: GeminiAttemptTimings[] = [];
   let lastError: GeminiError | null = null;
   for (let attempt = 1; attempt <= MAX_INTERNAL_ATTEMPTS; attempt += 1) {
     try {
@@ -817,9 +854,16 @@ export async function generateGeminiArenaAnswer(
         undefined,
         sharedUserPrompt,
       );
-      return { packet: result.packet, usage: [...usageRecords, result.usage] };
+      attemptTimings.push(result.timings);
+      return {
+        packet: result.packet,
+        usage: [...usageRecords, result.usage],
+        attemptTimings,
+      };
     } catch (error) {
       const geminiError = toGeminiError(error);
+      if (geminiError.timings) attemptTimings.push(geminiError.timings);
+      geminiError.attemptTimings = attemptTimings.slice();
       usageRecords.push(...geminiError.usageRecords);
       lastError = geminiError;
       if (!geminiError.retryable || attempt >= MAX_INTERNAL_ATTEMPTS) {
