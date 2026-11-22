@@ -135,7 +135,7 @@ describe("FreeModel Model Arena adapter", () => {
       });
     }));
 
-    const pending = generateFreeModelAnswer(baseEnv, {
+    const pending = generateFreeModelAnswer({ ...baseEnv, ENVIRONMENT: "staging" } as Env, {
       question: "Explain Article 17 and its significance.",
       userPrompt: "Production-built user prompt.",
       profileContext,
