@@ -581,7 +581,7 @@ A narrowly scoped routing/measurement improvement is being implemented on branch
 - CI, dry-runs, repeated benchmark batches and staging deploy have not yet run for this branch. Do not infer latency improvement from the configured cap.
 
 
-## 21. PR #418 — bounded staging Auto-Router and Arena telemetry (2026-11-22)
+## 21. PR #418 pre-merge checkpoint — bounded staging Auto-Router and Arena telemetry (2026-11-22; superseded by section 22)
 
 - PR: https://github.com/ashini-x/parmar-ai/pull/418
 - Branch: `feat/arena-aut-router-budget-telemetry`; head `5189a14b4084d98fc88111df9928e5a602224de3`; base main `00e2b2bfa97336bba3950345bb98ea766c7a2a3d`.
