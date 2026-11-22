@@ -453,26 +453,32 @@ async function requestVertexGemini(
   bookContext?: FatmanBookContext,
   sourceContext?: GroundedGeminiSourceContext,
   userPromptOverride?: string,
-): Promise<{ packet: AnswerPacket; usage: AiUsageRecord; timings: GeminiAttemptTimings }> {
-  const requestStartedAt = performance.now();
+  measureTimings = false,
+): Promise<{ packet: AnswerPacket; usage: AiUsageRecord; timings?: GeminiAttemptTimings }> {
+  const requestStartedAt = measureTimings ? performance.now() : 0;
   let authenticationMs: number | null = null;
   let inferenceStartedAt: number | null = null;
   let accessToken: string;
 
-  const authenticationStartedAt = performance.now();
+  const authenticationStartedAt = measureTimings ? performance.now() : 0;
   try {
     accessToken = await getGoogleAccessToken(env);
-    authenticationMs = Math.round((performance.now() - authenticationStartedAt) * 100) / 100;
+    if (measureTimings) {
+      authenticationMs = Math.round((performance.now() - authenticationStartedAt) * 100) / 100;
+    }
   } catch (error) {
-    const mapped = error instanceof GoogleAuthError
-      ? new GeminiError(error.message, error.status, error.retryable)
-      : new GeminiError(error instanceof Error ? error.message : String(error), undefined, true);
-    mapped.timings = {
-      authenticationMs: Math.round((performance.now() - authenticationStartedAt) * 100) / 100,
-      inferenceMs: null,
-      totalMs: Math.round((performance.now() - requestStartedAt) * 100) / 100,
-    };
-    throw mapped;
+    if (error instanceof GoogleAuthError) {
+      const mapped = new GeminiError(error.message, error.status, error.retryable);
+      if (measureTimings) {
+        mapped.timings = {
+          authenticationMs: Math.round((performance.now() - authenticationStartedAt) * 100) / 100,
+          inferenceMs: null,
+          totalMs: Math.round((performance.now() - requestStartedAt) * 100) / 100,
+        };
+      }
+      throw mapped;
+    }
+    throw error;
   }
 
   const controller = new AbortController();
@@ -542,7 +548,7 @@ async function requestVertexGemini(
     const requestEndpoint = onPartialAnswer
       ? endpoint.replace(":generateContent", ":streamGenerateContent?alt=sse")
       : endpoint;
-    inferenceStartedAt = performance.now();
+    if (measureTimings) inferenceStartedAt = performance.now();
     const response = await fetch(requestEndpoint, {
       method: "POST",
       headers: {
@@ -647,28 +653,38 @@ async function requestVertexGemini(
     return {
       packet: sanitized,
       usage,
-      timings: {
-        authenticationMs,
-        inferenceMs: Math.round((performance.now() - (inferenceStartedAt ?? performance.now())) * 100) / 100,
-        totalMs: Math.round((performance.now() - requestStartedAt) * 100) / 100,
-      },
+      ...(measureTimings ? {
+        timings: {
+          authenticationMs,
+          inferenceMs: Math.round((performance.now() - (inferenceStartedAt ?? performance.now())) * 100) / 100,
+          totalMs: Math.round((performance.now() - requestStartedAt) * 100) / 100,
+        },
+      } : {}),
     };
   } catch (error) {
-    const now = performance.now();
-    const timings: GeminiAttemptTimings = {
-      authenticationMs,
-      inferenceMs: inferenceStartedAt === null ? null : Math.round((now - inferenceStartedAt) * 100) / 100,
-      totalMs: Math.round((now - requestStartedAt) * 100) / 100,
-    };
     if (error instanceof GeminiError) {
-      error.timings = timings;
+      if (measureTimings) {
+        const now = performance.now();
+        error.timings = {
+          authenticationMs,
+          inferenceMs: inferenceStartedAt === null ? null : Math.round((now - inferenceStartedAt) * 100) / 100,
+          totalMs: Math.round((now - requestStartedAt) * 100) / 100,
+        };
+      }
       throw error;
     }
 
     const mapped = error instanceof Error && error.name === "AbortError"
       ? new GeminiError(`Vertex AI request timed out after ${timeoutMs}ms.`, undefined, true)
       : new GeminiError(error instanceof Error ? error.message : String(error), undefined, true);
-    mapped.timings = timings;
+    if (measureTimings) {
+      const now = performance.now();
+      mapped.timings = {
+        authenticationMs,
+        inferenceMs: inferenceStartedAt === null ? null : Math.round((now - inferenceStartedAt) * 100) / 100,
+        totalMs: Math.round((now - requestStartedAt) * 100) / 100,
+      };
+    }
     throw mapped;
   } finally {
     clearTimeout(timeout);
@@ -853,8 +869,9 @@ export async function generateGeminiArenaAnswer(
         undefined,
         undefined,
         sharedUserPrompt,
+        true,
       );
-      attemptTimings.push(result.timings);
+      if (result.timings) attemptTimings.push(result.timings);
       return {
         packet: result.packet,
         usage: [...usageRecords, result.usage],
