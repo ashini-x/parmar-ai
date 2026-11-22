@@ -1,11 +1,11 @@
 # Standard SSC Model Arena — Staging Handoff
 
-**Status:** PRs #409/#410/#412/#415/#416 merged; Engineer v2 deployed to Arena staging Worker v17 at 100%; D1 ledger verified; login smoke passed; authenticated report acceptance pending  
+**Status:** PRs #409/#410/#412/#415/#416/#418 merged; Engineer v2 and bounded Auto-Router deployed to Arena staging Worker v18 at 100%; CI and login smoke passed; repeated benchmark and authenticated report acceptance pending  
 **Checkpoint:** 2026-11-22 IST  
 **Repository:** https://github.com/ashini-x/parmar-ai  
 **Environment:** Isolated Cloudflare staging Worker only
 
-This is the authoritative Arena staging handoff. This checkpoint supersedes earlier branch-only/stateless deployment statements. PRs #409/#410/#412/#415/#416 are merged. Engineer v2 is deployed to Arena Worker v17 at 100% traffic, the dedicated staging D1 schema is applied and ledger-verified, and the login-page smoke passed. The only remaining gate is a real authenticated v2 Engineer report and complete browser acceptance. Secret values have not been retrieved.
+This is the authoritative Arena staging handoff. PRs #409/#410/#412/#415/#416/#418 are merged. Engineer v2 and PR #418's bounded staging Auto-Router/telemetry are deployed to Arena Worker v18 at 100% traffic. The dedicated staging D1 schema remains applied and ledger-verified; the v18 admin login smoke passed. Repeated representative Arena comparisons and real authenticated v2 Engineer report/browser acceptance remain open. Secret values have not been retrieved.
 
 ## 1. Current status — 2026-11-22 implementation checkpoint
 
@@ -379,7 +379,7 @@ Do not mark the Arena fully accepted until both provider outputs and the require
 
 ## 9. New-chat continuation
 
-Use STANDARD_SSC_MODEL_ARENA_CONTINUATION_PROMPT.md as the copyable instruction for the next chat. PRs #409/#410/#412/#415/#416 are merged; Engineer v2 is deployed in Arena Worker v17 at 100%; the E1 staging migration remains applied and ledger-verified; login smoke passed. Continue only with the authenticated stale-run recovery and v2 report acceptance. Six runtime secret names (including FREEMODEL_API_KEY) were present at the E0 settings read; values were not retrieved and must not be exposed.
+Use STANDARD_SSC_MODEL_ARENA_CONTINUATION_PROMPT.md as the copyable instruction for the next chat. PRs #409/#410/#412/#415/#416/#418 are merged; Engineer v2 and bounded staging Auto-Router telemetry are deployed in Arena Worker v18 at 100%; the E1 staging migration remains applied and ledger-verified; v18 admin login smoke passed. Continue with repeated representative same-condition Arena comparisons and authenticated stale-run/v2 Engineer report acceptance. No secret values were retrieved or exposed.
 
 
 ## 10. Current checkpoint — blind judge corrections and Arena Engineer next work (2026-11-21)
@@ -568,7 +568,7 @@ PR CI, merge, staging deployment and real authenticated browser acceptance are p
 - No owner-authenticated browser is connected to this assistant session. Do not claim v2 report or full UI acceptance passed until the owner-authenticated flow supplies real persisted IDs and outcomes.
 
 
-## 20. Staging Auto-Router budget and telemetry — implementation PR pending (2026-11-22)
+## 20. Staging Auto-Router budget and telemetry — pre-merge checkpoint (superseded by section 22)
 
 A narrowly scoped routing/measurement improvement is being implemented on branch feat/arena-aut-router-budget-telemetry from main 00e2b2bfa97336bba3950345bb98ea766c7a2a3d.
 
@@ -591,3 +591,14 @@ A narrowly scoped routing/measurement improvement is being implemented on branch
 - The new cumulative budget is enforced only for the staging Arena Auto path. It begins before catalogue lookup, totals 15,000 ms, caps each attempt at 8,000 ms and uses only the remaining budget for further candidates. Production Auto and pinned requests retain the existing 15,000 ms model timeout.
 - The prompt builder, system instruction, AnswerPacket contract, blind judge, rubric, randomization, tie rule and staging D1 schema are unchanged. The single benchmark does not justify general quality claims or global prompt changes.
 - Repeated representative Arena comparisons and authenticated Engineer v2 acceptance remain separate open gates. Do not infer speedup or quality improvement from the configured cap or passing tests.
+
+
+## 22. PR #418 merge and Arena staging Worker v18 (2026-11-22)
+
+- PR #418 merged at `1269e3bcbc4c9b4ed422a110747900c3ddfbce71` with `[staging-only] [arena-migration-applied]` subject.
+- PR validation `44965842953` and M14 compatibility `44965842963` passed. Main Release validation `44965979217` passed; production Worker and website deploy jobs were skipped.
+- Arena staging deployment `44965979224` succeeded. Exact staging target guard, dry-run and already-applied E1 migration recovery confirmation passed; only the isolated Arena Worker deployed; admin login smoke passed.
+- Live Worker v18 ID `9faabc81-f914-4294-aac1-9507c296199e`; deployment ID `c7898d86-470d-47f5-9d3a-afffec36e684`; 100% traffic.
+- Live D1 remains `parmar-ai-arena-staging` / `30df9bf6-e852-4f15-8fd7-43bd96cb1cdf`, 36 tables, with `0001_arena_engineer.sql` as the existing only migration record. PR #418 created no migration and performed no D1 writes.
+- The new 15-second aggregate Auto budget and 8-second per-attempt ceiling apply only to the staging Arena Auto path. Production and pinned routes retain the original per-model timeout. Prompt/AnswerPacket/judge contracts are unchanged.
+- Remaining acceptance: representative repeated benchmark batches and authenticated Engineer v2 stale-run/report/copy/reopen/delete checks. Passing tests and the budget cap are not evidence of a measured latency or answer-quality improvement.

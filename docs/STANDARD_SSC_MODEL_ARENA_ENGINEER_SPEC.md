@@ -1,13 +1,13 @@
 # Standard SSC Model Arena — Arena Engineer specification
 
-**Status:** Engineer v2 deployed to isolated staging Worker v17 at 100%; D1 migration verified; login smoke passed; authenticated report acceptance pending  
+**Status:** Engineer v2 and bounded Auto-Router deployed to isolated staging Worker v18 at 100%; CI, target guard, dry-run and login smoke passed; repeated benchmark and authenticated report acceptance pending  
 **Checkpoint:** 2026-11-22 IST  
 **Repository:** ashini-x/parmar-ai  
 **Scope:** Isolated Model Arena staging Worker only  
 **Feature name:** Arena Engineer  
 **UI action:** Engineer
 
-This document is the authoritative product and engineering specification for Arena Engineer. PR #409 merged E1–E5 into main at `b88dbff3d76e7007034a6c653d287d0bfd5227d1`. PR #410 merged the one-time pre-applied migration recovery at `72ffe1c50b2969d319fba8f3b873f9bf8c926dcb`. PR #412 merged the Engineer progress/retry UI at `8c2ef4ba539f9633413e6baffe1454bb93cd355c`. PR #415 merged Engineer v2 output/stale recovery at `bc25eab53568763ad12e8fe6003ea82b4d775c38`. The exact E1 migration is applied and ledger-verified in the dedicated staging D1. PR #415's Engineer v2 output/recovery fix is deployed as Arena Worker version 17 at 100% traffic. PR #416 triggered the narrow already-applied-migration recovery; the migration command was skipped only for the E1 row already present in `d1_migrations`. The admin login smoke passed. A new v2 Engineer report has not yet been verified through the authenticated UI.
+This document is the authoritative product and engineering specification for Arena Engineer. PR #409 merged E1–E5 into main at `b88dbff3d76e7007034a6c653d287d0bfd5227d1`. PR #410 merged the one-time pre-applied migration recovery at `72ffe1c50b2969d319fba8f3b873f9bf8c926dcb`. PR #412 merged the Engineer progress/retry UI at `8c2ef4ba539f9633413e6baffe1454bb93cd355c`. PR #415 merged Engineer v2 output/stale recovery at `bc25eab53568763ad12e8fe6003ea82b4d775c38`. The exact E1 migration is applied and ledger-verified in the dedicated staging D1. PR #415's Engineer v2 output/recovery fix and PR #418's staging Auto-Router budget/telemetry are deployed as Arena Worker version 18 at 100% traffic. PR #416 triggered the narrow already-applied-migration recovery; the migration command was skipped only for the E1 row already present in `d1_migrations`. The admin login smoke passed. A new v2 Engineer report has not yet been verified through the authenticated UI.
 
 ## 1. Purpose and intended outcome
 
@@ -547,11 +547,31 @@ The first code change following the v2 Engineer deployment is intentionally limi
 ### Validation status
 
 - Focused tests are added for the 15-second aggregate Auto budget, the 8-second first-attempt/remaining-budget behavior, unchanged pinned-model timeout, and per-attempt Arena telemetry.
-- PR #418 is open on `feat/arena-aut-router-budget-telemetry` at head `5189a14b4084d98fc88111df9928e5a602224de3`, based on main `00e2b2bfa97336bba3950345bb98ea766c7a2a3d`.
-- Release validation run `44965637628` passed TypeScript, the full Vitest suite, Node tests and all four Worker dry-runs. The production-scope classifier passed and production deployment was excluded.
-- M14 staging compatibility run `44965637634` passed its typecheck, targeted test set, settings verification and staging Worker dry-run.
-- Repeated representative Arena comparisons, staging deployment and authenticated Arena feature acceptance remain pending. No live benchmark has yet measured a before/after latency change. The budget is an enforced upper bound for inference routing work, not a claimed measured speedup.
+- PR #418 merged staging-only at `1269e3bcbc4c9b4ed422a110747900c3ddfbce71`.
+- PR validation run `44965842953` passed TypeScript, the full Vitest suite, Node tests and all four Worker dry-runs. The production-scope classifier passed and production deployment was excluded.
+- M14 compatibility run `44965842963` passed typecheck, the targeted M14/M15 test set, settings verification and its Worker dry-run.
+- Main Release validation run `44965979217` passed. Production scope classification succeeded; production Worker deployment and website deployment were skipped.
+- Arena staging deployment run `44965979224` passed the exact Worker/D1 target guard, staging bundle dry-run, already-applied E1 migration recovery confirmation, isolated Worker upload and admin login HTTP smoke.
+- Live Worker is version 18, ID `9faabc81-f914-4294-aac1-9507c296199e`, deployment ID `c7898d86-470d-47f5-9d3a-afffec36e684`, at 100% traffic. `ENVIRONMENT=staging`; DB binding points only to `parmar-ai-arena-staging` D1 `30df9bf6-e852-4f15-8fd7-43bd96cb1cdf`.
+- Live D1 remains at 36 tables; `d1_migrations` still contains only the already-applied `0001_arena_engineer.sql` record. No migration or D1 write was performed by PR #418.
+- Repeated representative Arena comparisons and authenticated Arena feature acceptance remain pending. No live benchmark has yet measured a before/after latency change. The budget is an enforced upper bound for routing work, not a claimed measured speedup.
 - No production Worker, prompt, D1, secret, Queue, Durable Object, binding, quota or Telegram behavior is changed.
 
 
 - **2026-11-22:** PR #418 opened as [staging-only] Bound Arena Auto-Router latency and instrument attempts. Initial PR head `5189a14b4084d98fc88111df9928e5a602224de3`; later documentation sync commits update the branch head. Release validation `44965637628` passed TypeScript, full Vitest, Node tests and four Worker dry-runs; production-scope classification passed and production deployment was excluded. M14 staging operator run `44965637634` passed targeted tests, settings verification and dry-run. Merge and Arena staging deploy were pending at this checkpoint.
+
+
+## 21. PR #418 merge and Arena staging Worker v18 deployment (2026-11-22)
+
+- PR: https://github.com/ashini-x/parmar-ai/pull/418
+- Merge commit: `1269e3bcbc4c9b4ed422a110747900c3ddfbce71`; squash subject begins `[staging-only] [arena-migration-applied]`.
+- PR Release validation `44965842953` passed TypeScript, full Vitest, Node tests and all four Worker dry-runs. The production-scope classifier passed and production deployment was excluded.
+- PR M14 compatibility `44965842963` passed typecheck, targeted tests, versioned settings verification and dry-run.
+- Main Release validation `44965979217` passed. The production Worker and standalone website deployment jobs were skipped.
+- Arena staging deployment `44965979224` succeeded. Exact credentials/Worker/D1 target guard passed; staging Wrangler dry-run passed; the ordinary E1 migration command was skipped only because the existing E1 migration was independently ledger-verified; the recovery confirmation passed; only the Arena staging Worker was uploaded; admin login HTTP smoke passed.
+- Live Worker: `parmar-ai-arena-staging`, version 18, ID `9faabc81-f914-4294-aac1-9507c296199e`, deployment ID `c7898d86-470d-47f5-9d3a-afffec36e684`, 100% traffic.
+- Live D1 read-back: dedicated database `parmar-ai-arena-staging`, ID `30df9bf6-e852-4f15-8fd7-43bd96cb1cdf`; 36 tables; `0001_arena_engineer.sql` remains the only ledger row. The Arena run/report tables remain present. No D1 migration or write was performed by PR #418.
+- New behavior: staging Arena Auto requests have a cumulative 15-second budget including catalogue lookup; attempts are capped at 8 seconds or the remaining budget. The configured cap is not a measured speedup. Pinned-model and non-staging routes retain the existing 15-second per-model behavior.
+- New telemetry: measured FreeModel per-attempt results/durations/effective timeouts and Arena-only Vertex authentication/request-validation timings. Unavailable/non-applicable router stages remain null.
+- Preserved: shared prompt parity, AnswerPacket schema and sanitizer, blind judge model/thinking/rubric/randomization/tie policy, D1 schema, production student routing and all production resources.
+- Outstanding: run repeated representative same-condition Arena comparisons to assess actual latency/reliability/quality/cost, and complete authenticated Engineer v2 stale-run/report acceptance. No owner-authenticated browser was attached to this session; no credentials or session secrets were accessed.

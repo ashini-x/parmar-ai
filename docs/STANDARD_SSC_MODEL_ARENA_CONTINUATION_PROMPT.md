@@ -1,6 +1,6 @@
 # New-chat continuation prompt — Standard SSC Model Arena / Arena Engineer
 
-Continue work on the Standard SSC Model Arena in ashini-x/parmar-ai. Engineer v2 is deployed as isolated Arena staging Worker v17 at 100%; authenticated stale-run recovery and report acceptance remain open. The next implementation branch is feat/arena-aut-router-budget-telemetry, based on main 00e2b2bfa97336bba3950345bb98ea766c7a2a3d. It adds a 15-second cumulative budget (including catalogue lookup) and 8-second per-attempt ceiling only for staging Arena Auto mode, safe per-attempt telemetry, and Vertex auth/inference timing. Production student routing, prompt text, schema, judge and D1 are not changed. The PR and test/deploy outcomes must be rechecked live rather than inferred from this draft handoff.
+Continue acceptance of the Standard SSC Model Arena in ashini-x/parmar-ai. PR #418 is merged at main commit 1269e3bcbc4c9b4ed422a110747900c3ddfbce71. Engineer v2 and the staging-only Auto-Router budget/telemetry change are deployed to isolated Arena Worker v18 at 100%. CI, exact staging target guard, Worker dry-run, E1 migration recovery confirmation and admin login smoke passed. The remaining tasks are repeated representative same-condition Arena comparisons and authenticated Engineer v2 stale-run/report acceptance. Do not claim measured latency or quality improvement until repeated runs support it.
 
 ## Required source reading
 
@@ -50,12 +50,12 @@ The owner reported that clicking Engineer appeared unresponsive. The current cal
 
 No production Worker deployment, production D1 migration, production secrets/Queues/DOs, Telegram/student-facing behavior, production prompts or quotas were changed. PR #409 and PR #410 used the `[staging-only]` prefix. The production deployment jobs were excluded.
 
-## Next task — recover the existing eligible stale run, then complete authenticated acceptance
+## Next task — repeated benchmark comparison and authenticated Engineer v2 acceptance
 
-1. PR #415 Engineer v2 and PR #412 progress/retry UX are merged and deployed in Worker v17. PR #416 Release validation, Arena staging deployment, migration recovery confirmation and login smoke passed; production deployment jobs were skipped.
-2. Use the approved authenticated owner/admin session at `https://parmar-ai-arena-staging.thenewtongs.workers.dev/admin/login`. The live Worker v17 ID is `d76d6ceb-db9c-4b6e-92e3-b0aa8c794038` at 100% traffic.
+1. PR #415 Engineer v2, PR #412 progress/retry UX and PR #418 bounded staging Auto-Router/telemetry are merged and deployed in Worker v18. PR #418 validation/deployment and main Release validation passed; production deployment jobs were skipped.
+2. Use the approved authenticated owner/admin session at `https://parmar-ai-arena-staging.thenewtongs.workers.dev/admin/login`. The live Worker v18 ID is `9faabc81-f914-4294-aac1-9507c296199e` at 100% traffic.
 3. Verify the Model Arena UI loads and mobile layout is usable. Confirm the Engineer panel and progress-state styling are responsive.
-4. First open saved run `34cd4b8d-648d-4990-93db-558023f123c9`. It is an eligible blind Vertex win (99–88), and its v1 Engineer report `21924655-79fc-4517-ac7d-78623ffcd20f` remains marked running from before the recovery threshold. The v17 UI should show **Retry stale Engineer request** plus **Refresh saved run**. Click stale retry once.
+4. First open saved run `34cd4b8d-648d-4990-93db-558023f123c9`. It is an eligible blind Vertex win (99–88), and its v1 Engineer report `21924655-79fc-4517-ac7d-78623ffcd20f` remains marked running from before the recovery threshold. The v18 UI should show **Retry stale Engineer request** plus **Refresh saved run**. Click stale retry once.
 5. Verify the old v1 running report becomes `engineer_stale_recovered`, a new v2 report row completes, the structured diagnosis/roadmap and full server-built coding-agent prompt are persisted, the report reopens after refresh and Copy complete prompt works.
 6. Generate a fresh Vertex/FreeModel comparison, then run the blind judge and verify the saved scorecard and provider-side remapping.
 7. Verify Engineer is disabled for unjudged, failed, tied, FreeModel-winning or unsaved results; confirm it is enabled only for the eligible saved Vertex win (or valid Vertex/FreeModel-availability-failure case).
@@ -85,7 +85,7 @@ The owner already authorized implementation, tests, PRs, merges and staging-only
 - Live Worker v17 ID: `d76d6ceb-db9c-4b6e-92e3-b0aa8c794038`, 100% traffic. Login HTTP smoke passed.
 - The deployment's ordinary D1 migration step was skipped only through `[arena-migration-applied]`; the E1 migration row `0001_arena_engineer.sql` was already independently ledger-verified. D1 remains 36 tables and its Arena tables are present.
 - Engineer v2 uses the concise Gemini diagnosis/roadmap output contract, server-generated complete coding-agent prompt, specific output failure categories, persisted safe failure telemetry and atomic 15-minute stale-claim recovery.
-- Existing acceptance target: run `34cd4b8d-648d-4990-93db-558023f123c9`, eligible blind Vertex win 99–88; stale v1 report `21924655-79fc-4517-ac7d-78623ffcd20f`. Use the v17 **Retry stale Engineer request** control once. Verify a new completed v2 report and reopen/copy/delete behavior.
+- Existing acceptance target: run `34cd4b8d-648d-4990-93db-558023f123c9`, eligible blind Vertex win 99–88; stale v1 report `21924655-79fc-4517-ac7d-78623ffcd20f`. Use the v18 **Retry stale Engineer request** control once. Verify a new completed v2 report and reopen/copy/delete behavior.
 - Current D1 metadata still shows 5 runs and 2 v1 reports; no v2 report success is verified yet.
 - No owner-authenticated browser is attached to this assistant session. Never retrieve passwords/cookies or weaken auth to simulate acceptance.
  
@@ -107,3 +107,14 @@ The owner already authorized implementation, tests, PRs, merges and staging-only
 - M14 staging operator `44965637634`: passed typecheck, targeted tests, versioned settings verification and dry-run.
 - No merge or staging deployment was completed at this checkpoint. Do not call v18 deployed until the isolated Arena deployment run succeeds and Cloudflare shows the new version at 100%.
 - Repeated benchmarks remain necessary; configured timeout budget is not measured speedup. Authenticated v2 Engineer stale-run/report acceptance remains open independently.
+
+
+## PR #418 merge and staging deployment checkpoint (2026-11-22)
+
+- Main merge: `1269e3bcbc4c9b4ed422a110747900c3ddfbce71`.
+- PR validation: Release `44965842953` and M14 `44965842963` passed.
+- Main Release validation: `44965979217` passed; production deployment jobs were skipped.
+- Arena staging deployment: `44965979224` passed exact target guard, Worker dry-run, already-applied E1 migration recovery confirmation, Worker deploy and admin login HTTP smoke.
+- Live Arena Worker v18 ID: `9faabc81-f914-4294-aac1-9507c296199e`, deployment `c7898d86-470d-47f5-9d3a-afffec36e684`, 100% traffic. Dedicated D1 remains `30df9bf6-e852-4f15-8fd7-43bd96cb1cdf`, 36 tables, migration ledger unchanged.
+- Auto mode on the Arena staging path has a 15,000 ms total budget including catalogue lookup and per-attempt timeout <=8,000 ms. Pinned requests and non-staging calls retain 15,000 ms per model. Production prompt and AnswerPacket contract are unchanged.
+- Next: run a representative repeated benchmark matrix under matched prompt/profile/candidate/judge settings, record actual per-attempt and Vertex authentication/inference latency metrics, and compare quality/cost without overclaiming. Separately complete authenticated saved stale-run retry and new v2 report completion/reopen/copy/delete. No owner-authenticated browser is attached to this chat; never retrieve credentials/cookies or weaken authentication. Leave those gates pending until authenticated evidence is supplied.
