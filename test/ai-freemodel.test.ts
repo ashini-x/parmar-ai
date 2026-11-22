@@ -158,7 +158,11 @@ describe("FreeModel Model Arena adapter", () => {
     vi.useFakeTimers();
     const attempted: Array<{ model: string; startedAt: number }> = [];
     vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-      if (String(input).endsWith("/models")) return Promise.resolve(catalog([modelA, modelB]));
+      if (String(input).endsWith("/models")) {
+        return new Promise<Response>((resolve) => {
+          setTimeout(() => resolve(catalog([modelA, modelB])), 2_000);
+        });
+      }
       const body = JSON.parse(String(init?.body)) as { model: string };
       attempted.push({ model: body.model, startedAt: performance.now() });
       const signal = init?.signal as AbortSignal;
@@ -188,15 +192,17 @@ describe("FreeModel Model Arena adapter", () => {
       code: "router_budget_exhausted",
       attempts: [
         { modelId: modelA.id, outcome: "failed", timeoutMs: 8_000, errorCode: "timeout" },
-        { modelId: modelB.id, outcome: "failed", timeoutMs: 7_000, errorCode: "timeout" },
+        { modelId: modelB.id, outcome: "failed", timeoutMs: 5_000, errorCode: "timeout" },
       ],
     });
 
     await vi.advanceTimersByTimeAsync(0);
+    expect(attempted).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(2_000);
     expect(attempted.map((item) => item.model)).toEqual([modelA.id]);
     await vi.advanceTimersByTimeAsync(8_000);
     expect(attempted.map((item) => item.model)).toEqual([modelA.id, modelB.id]);
-    await vi.advanceTimersByTimeAsync(6_999);
+    await vi.advanceTimersByTimeAsync(4_999);
     expect(attempted).toHaveLength(2);
     await vi.advanceTimersByTimeAsync(1);
     await expectedBudgetFailure;
