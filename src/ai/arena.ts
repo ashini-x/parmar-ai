@@ -1,7 +1,7 @@
 import type { AnswerPacket, ConversationTurn, Env, ProfileContext, StudentProfile } from "../config/env";
 import { getGoogleAccessToken, invalidateGoogleAccessToken } from "../auth/google";
 import { formatTelegramHtml, stripTelegramMarkdownMarkers } from "../telegram/formatting";
-import { GeminiError, generateGeminiArenaAnswer, buildStandardArenaPrompt, estimateAiCostUsd, SYSTEM_INSTRUCTION } from "./gemini";
+import { GeminiError, generateGeminiArenaAnswer, buildStandardArenaPrompt, estimateAiCostUsd, SYSTEM_INSTRUCTION, type GeminiAttemptTimings } from "./gemini";
 import {
   FreeModelError,
   generateFreeModelAnswer,
@@ -131,27 +131,45 @@ function emptyTokens(): ArenaTokenMetrics {
   return { promptTokens: 0, candidatesTokens: 0, thoughtsTokens: 0, totalTokens: 0, thoughtsReported: true };
 }
 
-function safeVertexFailure(error: unknown): { code: string; message: string; status: number | null } {
+function safeVertexFailure(error: unknown): {
+  code: string;
+  message: string;
+  status: number | null;
+  attemptTimings?: GeminiAttemptTimings[];
+} {
   if (error instanceof GeminiError) {
     if (error.status) {
       return {
         code: "vertex_http_" + error.status,
         message: "Vertex AI generation failed (HTTP " + error.status + ").",
         status: error.status,
+        ...(error.attemptTimings ? { attemptTimings: error.attemptTimings } : {}),
       };
     }
-    return { code: "vertex_generation_failed", message: "Vertex AI generation did not complete.", status: null };
+    return {
+      code: "vertex_generation_failed",
+      message: "Vertex AI generation did not complete.",
+      status: null,
+      ...(error.attemptTimings ? { attemptTimings: error.attemptTimings } : {}),
+    };
   }
   return { code: "vertex_generation_failed", message: "Vertex AI generation did not complete.", status: null };
 }
 
-function safeFreeModelFailure(error: unknown): { code: string; message: string; status: number | null; cooldownUntil?: number } {
+function safeFreeModelFailure(error: unknown): {
+  code: string;
+  message: string;
+  status: number | null;
+  cooldownUntil?: number;
+  attempts?: FreeModelError["attempts"];
+} {
   if (error instanceof FreeModelError) {
     return {
       code: error.code,
       message: error.message,
       status: error.status,
       ...(error.cooldownUntil ? { cooldownUntil: error.cooldownUntil } : {}),
+      attempts: error.attempts,
     };
   }
   return {
@@ -190,11 +208,23 @@ async function runVertexSide(
       0,
     );
     const lastUsage = usage[usage.length - 1];
+    const authenticationMs = generation.attemptTimings.reduce(
+      (total, timing) => total + (timing.authenticationMs ?? 0),
+      0,
+    );
+    const modelLatencyMs = generation.attemptTimings.reduce(
+      (total, timing) => total + (timing.inferenceMs ?? 0),
+      0,
+    );
     return {
       ok: true,
       packet: generation.packet,
       telegramPreview: createTelegramPreview(generation.packet),
       latencyMs: Math.round((performance.now() - startedAt) * 100) / 100,
+      authenticationMs: Math.round(authenticationMs * 100) / 100,
+      modelLatencyMs: Math.round(modelLatencyMs * 100) / 100,
+      routerAndFailoverLatencyMs: null,
+      attemptTimings: generation.attemptTimings,
       tokens,
       modelUsed: lastUsage?.model || env.GEMINI_MODEL?.trim() || "gemini-3.8-flash",
       thinkingEffort: generation.packet.thinkingLevelUsed || lastUsage?.thinkingLevel || "Not reported",
@@ -204,10 +234,22 @@ async function runVertexSide(
       grounded: Boolean(generation.packet.grounded),
     };
   } catch (error) {
+    const failure = safeVertexFailure(error);
+    const attemptTimings = failure.attemptTimings ?? [];
+    const hasInferenceTiming = attemptTimings.some((timing) => timing.inferenceMs !== null);
+    const hasAuthenticationTiming = attemptTimings.some((timing) => timing.authenticationMs !== null);
     return {
       ok: false,
-      ...safeVertexFailure(error),
+      ...failure,
       latencyMs: Math.round((performance.now() - startedAt) * 100) / 100,
+      authenticationMs: hasAuthenticationTiming
+        ? Math.round(attemptTimings.reduce((total, timing) => total + (timing.authenticationMs ?? 0), 0) * 100) / 100
+        : null,
+      modelLatencyMs: hasInferenceTiming
+        ? Math.round(attemptTimings.reduce((total, timing) => total + (timing.inferenceMs ?? 0), 0) * 100) / 100
+        : null,
+      routerAndFailoverLatencyMs: null,
+      attemptTimings,
       tokens: emptyTokens(),
       modelUsed: env.GEMINI_MODEL?.trim() || "gemini-3.8-flash",
       thinkingEffort: "Unavailable",
@@ -233,15 +275,22 @@ async function runFreeModelSide(
       profileContext,
       requestedQuizCount,
       targetModel,
+      ...(env.ENVIRONMENT === "staging" && targetModel === "auto"
+        ? { routerBudgetMs: 15_000, modelTimeoutMs: 8_000 }
+        : {}),
     });
+    const totalLatencyMs = Math.round((performance.now() - startedAt) * 100) / 100;
+    const modelAttemptLatencyMs = result.attempts.reduce((total, attempt) => total + attempt.durationMs, 0);
     return {
       ok: true,
       packet: result.packet,
       telegramPreview: createTelegramPreview(result.packet),
-      // Headline latency includes catalogue lookup, failed candidates, cooldown skips and the winner.
-      latencyMs: Math.round((performance.now() - startedAt) * 100) / 100,
-      modelLatencyMs: result.latencyMs,
-      routerAndFailoverLatencyMs: Math.max(0, Math.round((performance.now() - startedAt - result.latencyMs) * 100) / 100),
+      // Per-attempt inference durations are summed; the remainder includes the
+      // catalogue lookup and routing overhead, without inventing sub-stages.
+      latencyMs: totalLatencyMs,
+      modelLatencyMs: Math.round(modelAttemptLatencyMs * 100) / 100,
+      routerAndFailoverLatencyMs: Math.max(0, Math.round((totalLatencyMs - modelAttemptLatencyMs) * 100) / 100),
+      attempts: result.attempts,
       tokens: result.tokens,
       modelUsed: result.modelUsed,
       thinkingEffort: result.thinkingEffort,
@@ -251,10 +300,21 @@ async function runFreeModelSide(
       failoverModels: result.failoverModels,
     };
   } catch (error) {
+    const failure = safeFreeModelFailure(error);
+    const attempts = failure.attempts ?? [];
+    const latencyMs = Math.round((performance.now() - startedAt) * 100) / 100;
+    const modelLatencyMs = attempts.length
+      ? Math.round(attempts.reduce((total, attempt) => total + attempt.durationMs, 0) * 100) / 100
+      : null;
     return {
       ok: false,
-      ...safeFreeModelFailure(error),
-      latencyMs: Math.round((performance.now() - startedAt) * 100) / 100,
+      ...failure,
+      latencyMs,
+      modelLatencyMs,
+      routerAndFailoverLatencyMs: modelLatencyMs === null
+        ? null
+        : Math.max(0, Math.round((latencyMs - modelLatencyMs) * 100) / 100),
+      attempts,
       tokens: emptyTokens(),
       modelUsed: targetModel === "auto" ? "Auto-Router (no model completed)" : targetModel,
       thinkingEffort: "Unavailable",

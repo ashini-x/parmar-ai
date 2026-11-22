@@ -141,6 +141,8 @@ describe("FreeModel Model Arena adapter", () => {
       profileContext,
       requestedQuizCount: 1,
       targetModel: modelA.id,
+      routerBudgetMs: 1_000,
+      modelTimeoutMs: 1_000,
     });
     const expectedTimeout = expect(pending).rejects.toMatchObject({ code: "timeout", modelId: modelA.id });
 
@@ -150,6 +152,57 @@ describe("FreeModel Model Arena adapter", () => {
     expect(inferenceSignal?.aborted).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
     await expectedTimeout;
+  });
+
+  it("caps staging Auto-Router attempts within one 15-second budget", async () => {
+    vi.useFakeTimers();
+    const attempted: Array<{ model: string; startedAt: number }> = [];
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith("/models")) return Promise.resolve(catalog([modelA, modelB]));
+      const body = JSON.parse(String(init?.body)) as { model: string };
+      attempted.push({ model: body.model, startedAt: performance.now() });
+      const signal = init?.signal as AbortSignal;
+      return new Promise<Response>((_resolve, reject) => {
+        signal.addEventListener("abort", () => {
+          const error = new Error("Aborted");
+          error.name = "AbortError";
+          reject(error);
+        }, { once: true });
+      });
+    }));
+
+    const startedAt = performance.now();
+    const pending = generateFreeModelAnswer(
+      { ...baseEnv, ENVIRONMENT: "staging" } as Env,
+      {
+        question: "Explain Fundamental Rights.",
+        userPrompt: "Production-built user prompt.",
+        profileContext,
+        requestedQuizCount: 1,
+        targetModel: "auto",
+        routerBudgetMs: 15_000,
+        modelTimeoutMs: 8_000,
+      },
+    );
+    const expectedBudgetFailure = expect(pending).rejects.toMatchObject({
+      code: "router_budget_exhausted",
+      attempts: [
+        { modelId: modelA.id, outcome: "failed", timeoutMs: 8_000, errorCode: "timeout" },
+        { modelId: modelB.id, outcome: "failed", timeoutMs: 7_000, errorCode: "timeout" },
+      ],
+    });
+
+    await vi.advanceTimersByTimeAsync(0);
+    expect(attempted.map((item) => item.model)).toEqual([modelA.id]);
+    await vi.advanceTimersByTimeAsync(8_000);
+    expect(attempted.map((item) => item.model)).toEqual([modelA.id, modelB.id]);
+    await vi.advanceTimersByTimeAsync(6_999);
+    expect(attempted).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(1);
+    await expectedBudgetFailure;
+
+    expect(performance.now() - startedAt).toBe(15_000);
+    expect(getFreeModelCooldownStateForTests().size).toBe(2);
   });
 
   it("detects json_mode only when the active model advertises it", () => {

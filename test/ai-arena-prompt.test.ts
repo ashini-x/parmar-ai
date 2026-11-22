@@ -226,6 +226,7 @@ describe("Standard SSC Model Arena end-to-end timing", () => {
         latencyMs: number;
         modelLatencyMs: number;
         routerAndFailoverLatencyMs: number;
+        attempts: Array<{ durationMs: number; outcome: string; timeoutMs: number }>;
       };
     };
 
@@ -234,6 +235,10 @@ describe("Standard SSC Model Arena end-to-end timing", () => {
     expect(body.persistence).toBe("saved");
     expect(body.right.latencyMs).toBeGreaterThanOrEqual(body.right.modelLatencyMs);
     expect(body.right.routerAndFailoverLatencyMs).toBeGreaterThan(10);
+    expect(body.right.attempts).toHaveLength(1);
+    expect(body.right.attempts[0].outcome).toBe("completed");
+    expect(body.right.attempts[0].timeoutMs).toBe(8_000);
+    expect(body.right.modelLatencyMs).toBeCloseTo(body.right.attempts[0].durationMs, 0);
     expect(body.right.latencyMs - body.right.modelLatencyMs).toBeCloseTo(body.right.routerAndFailoverLatencyMs, 0);
   });
 });

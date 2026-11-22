@@ -10,6 +10,8 @@ on:
       - main
     paths:
       - "src/ai/arena.ts"
+      - "src/ai/freemodel.ts"
+      - "src/ai/gemini.ts"
       - "src/ai/arena-persistence.ts"
       - "src/ai/arena-engineer.ts"
       - "src/ai/arena-history.ts"
