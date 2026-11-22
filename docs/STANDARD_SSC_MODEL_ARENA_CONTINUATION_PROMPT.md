@@ -96,5 +96,14 @@ The owner already authorized implementation, tests, PRs, merges and staging-only
 - Source change: staging Arena Auto mode receives a 15,000 ms cumulative wall-clock budget starting before catalogue lookup. Each candidate attempt is capped at 8,000 ms or the remaining budget, whichever is lower. Production Auto mode and all pinned-model calls ignore these options and retain the existing 15,000 ms per-model timeout.
 - Per-attempt FreeModel telemetry records model ID, result, duration, effective timeout, safe error code and status. Vertex Arena telemetry records authentication and request/response validation time by attempt; router time remains null for Vertex.
 - Shared production prompt builder, system instruction, AnswerPacket schema/sanitizer, blind judge and D1 contract remain unchanged. Study-plan prompt/metadata changes are deliberately deferred because they would change production student behavior and the single run is not a sufficient quality sample.
-- Tests/docs and the Arena deploy path filter are being updated on the branch. Re-run all CI and staging dry-runs after the latest branch head is confirmed.
+- PR #418 is open with CI green at head 5189a14b4084d98fc88111df9928e5a602224de3. Release validation 44965637628 passed TypeScript, full Vitest, Node tests and all four Worker dry-runs; M14 compatibility 44965637634 passed its targeted tests and dry-run. Recheck current PR/head/CI before merge or deployment.
 - Authenticated Engineer v2 acceptance for stale run 34cd4b8d-648d-4990-93db-558023f123c9 remains a separate open gate; this implementation does not substitute for that acceptance.
+
+
+## PR #418 validation checkpoint (2026-11-22)
+
+- PR #418: https://github.com/ashini-x/parmar-ai/pull/418, open and mergeable at head `5189a14b4084d98fc88111df9928e5a602224de3` when checked.
+- Release validation `44965637628`: passed `npm run check`, full Vitest, Node tests and four Worker dry-runs. Production classifier passed; production deploy was excluded.
+- M14 staging operator `44965637634`: passed typecheck, targeted tests, versioned settings verification and dry-run.
+- No merge or staging deployment was completed at this checkpoint. Do not call v18 deployed until the isolated Arena deployment run succeeds and Cloudflare shows the new version at 100%.
+- Repeated benchmarks remain necessary; configured timeout budget is not measured speedup. Authenticated v2 Engineer stale-run/report acceptance remains open independently.

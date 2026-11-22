@@ -579,3 +579,15 @@ A narrowly scoped routing/measurement improvement is being implemented on branch
 - No production or D1 migration is needed. The Arena deploy workflow path filter adds only the two AI source files so their changes trigger the isolated Arena Worker rollout.
 - The study-plan prompt/metadata diagnosis remains deferred: changing the shared student system instruction or sanitizer would alter production student-facing behavior, which is outside this staging-only task. The single benchmark does not justify a global prompt rewrite.
 - CI, dry-runs, repeated benchmark batches and staging deploy have not yet run for this branch. Do not infer latency improvement from the configured cap.
+
+
+## 21. PR #418 — bounded staging Auto-Router and Arena telemetry (2026-11-22)
+
+- PR: https://github.com/ashini-x/parmar-ai/pull/418
+- Branch: `feat/arena-aut-router-budget-telemetry`; head `5189a14b4084d98fc88111df9928e5a602224de3`; base main `00e2b2bfa97336bba3950345bb98ea766c7a2a3d`.
+- Release validation run `44965637628` passed: `npm run check`, full `npm test`, `npm run test:node`, private BRVIN service dry-run, production Parmar AI dry-run, isolated Arena Worker dry-run and isolated website Worker dry-run. Production classifier passed and production deployment was excluded.
+- M14 staging operator run `44965637634` passed typecheck, targeted M14/M15 test suite, Vertex/Qdrant settings verification and M14 Worker dry-run.
+- PR remains staging-only and open at this checkpoint. No Arena Worker deployment occurred as part of PR validation; live staging remains Worker v17 until the merge-triggered staging workflow completes.
+- The new cumulative budget is enforced only for the staging Arena Auto path. It begins before catalogue lookup, totals 15,000 ms, caps each attempt at 8,000 ms and uses only the remaining budget for further candidates. Production Auto and pinned requests retain the existing 15,000 ms model timeout.
+- The prompt builder, system instruction, AnswerPacket contract, blind judge, rubric, randomization, tie rule and staging D1 schema are unchanged. The single benchmark does not justify general quality claims or global prompt changes.
+- Repeated representative Arena comparisons and authenticated Engineer v2 acceptance remain separate open gates. Do not infer speedup or quality improvement from the configured cap or passing tests.

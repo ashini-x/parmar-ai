@@ -547,6 +547,11 @@ The first code change following the v2 Engineer deployment is intentionally limi
 ### Validation status
 
 - Focused tests are added for the 15-second aggregate Auto budget, the 8-second first-attempt/remaining-budget behavior, unchanged pinned-model timeout, and per-attempt Arena telemetry.
-- Full typecheck, full Vitest, Node suite, formatting, four Worker dry-runs, repeated representative Arena comparisons, CI and staging deployment remain pending until the branch is pushed as a PR.
-- No live benchmark has yet measured a before/after latency change. The budget is an enforced upper bound for inference routing work, not a claimed measured speedup.
+- PR #418 is open on `feat/arena-aut-router-budget-telemetry` at head `5189a14b4084d98fc88111df9928e5a602224de3`, based on main `00e2b2bfa97336bba3950345bb98ea766c7a2a3d`.
+- Release validation run `44965637628` passed TypeScript, the full Vitest suite, Node tests and all four Worker dry-runs. The production-scope classifier passed and production deployment was excluded.
+- M14 staging compatibility run `44965637634` passed its typecheck, targeted test set, settings verification and staging Worker dry-run.
+- Repeated representative Arena comparisons, staging deployment and authenticated Arena feature acceptance remain pending. No live benchmark has yet measured a before/after latency change. The budget is an enforced upper bound for inference routing work, not a claimed measured speedup.
 - No production Worker, prompt, D1, secret, Queue, Durable Object, binding, quota or Telegram behavior is changed.
+
+
+- **2026-11-22:** PR #418 opened as [staging-only] Bound Arena Auto-Router latency and instrument attempts. Head `5189a14b4084d98fc88111df9928e5a602224de3`; branch is six? no, confirm from GitHub before relying on commit count. Release validation `44965637628` passed TypeScript, full Vitest, Node tests and four Worker dry-runs; production-scope classification passed and production deployment was excluded. M14 staging operator run `44965637634` passed targeted tests, settings verification and dry-run. Merge and Arena staging deploy were pending at this checkpoint.
