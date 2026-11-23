@@ -14,17 +14,15 @@ export interface TelegramMenuCommandTarget {
 export function buildTelegramMenuCommands(): TelegramMenuCommand[] {
   return [
     // Telegram Bot API command names must be lowercase ASCII.
-    { command: "rbe", description: "Shubham Jain (RBE)" },
-    { command: "radhika", description: "Radhika Goel (RBE)" },
-    { command: "parmar", description: "Parmar SSC" },
+    { command: "help", description: "Help • Radhika Goel (RBE)" },
     { command: "admin", description: "Admin" },
   ];
 }
 
 /**
  * Telegram resolves more-specific command scopes before the default scope.
- * Update all private chats and the current chat so old scoped command lists
- * cannot hide the new Parmar Sir command.
+ * Refresh every private-chat, language and chat-specific scope so removed
+ * menu entries cannot linger in a more-specific command list.
  */
 export function buildTelegramMenuCommandTargets(
   chatId?: number,
@@ -67,6 +65,7 @@ export function isStartCommand(text: string): boolean {
 }
 
 export function isHelpCommand(text: string): boolean {
+  // Keep legacy aliases working while exposing only /help in the command menu.
   return /^\/(?:help|commands|radhika)(?:@\w+)?(?:\s|$)/i.test(text.trim());
 }
 

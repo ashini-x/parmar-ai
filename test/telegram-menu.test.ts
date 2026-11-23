@@ -2,11 +2,9 @@ import { describe, expect, it } from "vitest";
 import { buildTelegramMenuCommandTargets, buildTelegramMenuCommands, isAdminCommand, isHelpCommand, isParmarSirCommand, isStartCommand } from "../src/telegram/menu";
 
 describe("Telegram menu commands", () => {
-  it("publishes all four named voice and admin menu entries", () => {
+  it("publishes only the Help and Admin menu entries", () => {
     expect(buildTelegramMenuCommands()).toEqual([
-      { command: "rbe", description: "Shubham Jain (RBE)" },
-      { command: "radhika", description: "Radhika Goel (RBE)" },
-      { command: "parmar", description: "Parmar SSC" },
+      { command: "help", description: "Help • Radhika Goel (RBE)" },
       { command: "admin", description: "Admin" },
     ]);
   });
@@ -28,15 +26,18 @@ describe("Telegram menu commands", () => {
     ]);
   });
 
-  it("recognizes all voice shortcuts, legacy aliases, case variants and optional bot usernames", () => {
-    expect(isStartCommand("/start")).toBe(true);
-    expect(isStartCommand("/RBE")).toBe(true);
-    expect(isStartCommand("/rbe@ParmarBot")).toBe(true);
+  it("routes /help and keeps direct legacy aliases and command handlers working", () => {
     expect(isHelpCommand("/help")).toBe(true);
-    expect(isHelpCommand("/RADHIKA")).toBe(true);
+    expect(isHelpCommand("/HELP")).toBe(true);
+    expect(isHelpCommand("/help@ParmarBot")).toBe(true);
+    expect(isHelpCommand("/commands")).toBe(true);
+    expect(isHelpCommand("/radhika")).toBe(true);
     expect(isHelpCommand("/radhika@ParmarBot")).toBe(true);
     expect(isParmarSirCommand("/parmar")).toBe(true);
     expect(isParmarSirCommand("/parmar@ParmarBot")).toBe(true);
+    expect(isStartCommand("/start")).toBe(true);
+    expect(isStartCommand("/RBE")).toBe(true);
+    expect(isStartCommand("/rbe@ParmarBot")).toBe(true);
     expect(isAdminCommand("/Admin")).toBe(true);
     expect(isAdminCommand("/admin@ParmarBot")).toBe(true);
     expect(isStartCommand("/radhika")).toBe(false);
