@@ -37,6 +37,10 @@ The current source baseline is **v2.8.0**.
 
 The generic Telegram runtime should be copied independently from Parmar's SSC/Fatman/BRVIN business logic. Every new bot gets isolated Cloudflare resources, secrets and application data.
 
+## SSC Intelligence Engine — plan-only discovery
+
+**Cline handoff:** [SSC_INTELLIGENCE_ENGINE_PLAN_AUDIT.md](SSC_INTELLIGENCE_ENGINE_PLAN_AUDIT.md). This is a read-only architecture discovery brief for Cline using the configured Opus 4.8 / FreeModel API model in Plan Mode. It documents the production Telegram/Vertex baseline, existing streaming and image paths, the isolated Arena/FreeModel adapter, SIE goals, latency acceptance principles, FreeModel catalogue checks, model qualification, vision routing, health-aware fallback and verification options. **No SIE production implementation is approved by this brief.** Cline must stop after producing a plan; no files, infrastructure or production settings may be changed during the audit.
+
 ## Standard SSC Model Arena — isolated staging
 
 **Current handoff:** [STANDARD_SSC_MODEL_ARENA_STAGING_HANDOFF.md](STANDARD_SSC_MODEL_ARENA_STAGING_HANDOFF.md). **Engineer specification:** [STANDARD_SSC_MODEL_ARENA_ENGINEER_SPEC.md](STANDARD_SSC_MODEL_ARENA_ENGINEER_SPEC.md). Arena Engineer v2 and PR #418's bounded staging Auto-Router/telemetry are deployed to isolated staging Worker v18 at 100%. Main Release validation 44965979217 and Arena staging deployment 44965979224 passed; admin login smoke passed; the dedicated D1 migration ledger is unchanged. Repeated representative benchmark comparisons and authenticated v2 Engineer report acceptance remain pending.
