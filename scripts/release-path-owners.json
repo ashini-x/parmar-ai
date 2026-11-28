@@ -301,7 +301,9 @@
       "test/sie-staging.test.ts",
       "wrangler.arena-staging.jsonc",
       "src/arena-staging/sie/cycles.ts",
-      "migrations/arena-staging/0002_sie_cycles.sql"
+      "migrations/arena-staging/0002_sie_cycles.sql",
+      "src/arena-staging/sie/budgets.ts",
+      "migrations/arena-staging/0003_sie_budget_reservations.sql"
     ],
     "production-web": [
       "package.json",

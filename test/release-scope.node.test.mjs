@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { decide, classify } from "../scripts/release-scope.mjs";
 const s1 =
-  "src/arena-staging.ts src/sie/admin.ts src/sie/catalogue.ts src/sie/workflow.ts src/sie/store.ts src/arena-staging/sie/cycles.ts migrations/arena-staging/0002_sie_cycles.sql test/sie-cycles.node.test.mjs migrations/arena-staging/0002_sie_autopilot.sql scripts/verify-sie-staging.mjs test/sie-staging.test.ts test/sie-migration.node.test.mjs wrangler.arena-staging.jsonc".split(
+  "src/arena-staging.ts src/sie/admin.ts src/sie/catalogue.ts src/sie/workflow.ts src/sie/store.ts src/arena-staging/sie/cycles.ts src/arena-staging/sie/budgets.ts migrations/arena-staging/0003_sie_budget_reservations.sql migrations/arena-staging/0002_sie_cycles.sql test/sie-cycles.node.test.mjs migrations/arena-staging/0002_sie_autopilot.sql scripts/verify-sie-staging.mjs test/sie-staging.test.ts test/sie-migration.node.test.mjs wrangler.arena-staging.jsonc".split(
     " ",
   );
 const rec = (...paths) =>
