@@ -208,4 +208,4 @@ Tests: tsc passed, Worker 589/589, Node 70/70, scope 21/21, staging dry-run pass
 
 PR #423 (release policy) and #422 (canonical baseline) merged in order. The owner verified that the production main build uses `wrangler versions upload` (inactive artifact, not a live deployment); it is not a release blocker. Do not exercise production Version URLs. PR #424 now targets main; its Arena-only migrations leave the scheduler paused with no budget. Verify the dedicated deploy workflow and ledger after merge. No qualification or inference claimed.
 
-S1 dispatch primitive: `dispatchCycle` retries creation only for the exact admitted active key. This helper is not a deployed Workflow or an inference authorization. See [current gates](CONTINUATION.md).
+PR #433 merged the exact-ID dispatch helper. The guarded Arena deployment and login smoke passed; no Workflow binding, inference or Cron was enabled. See the [live receipt and next S1 gate](CONTINUATION.md).

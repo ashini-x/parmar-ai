@@ -1,18 +1,9 @@
-# SIE handoff — paused staging foundation (28 November 2026)
+# SIE — paused Arena staging, post-PR #433
 
-[Documentation PR #432](https://github.com/ashini-x/parmar-ai/pull/432) · [Implementation handoff](https://github.com/ashini-x/parmar-ai/blob/main/docs/SSC_INTELLIGENCE_ENGINE_CLINE_HANDOFF.md) · [Review handoff](https://github.com/ashini-x/parmar-ai/blob/main/docs/SSC_INTELLIGENCE_ENGINE_CONTINUATION_PROMPT.md)
+[Implementation handoff](SSC_INTELLIGENCE_ENGINE_CLINE_HANDOFF.md) · [Review handoff](SSC_INTELLIGENCE_ENGINE_CONTINUATION_PROMPT.md)
 
-[PR #427](https://github.com/ashini-x/parmar-ai/pull/427) pinned the Arena preflight account; [#428](https://github.com/ashini-x/parmar-ai/pull/428) requested the [zero-row D1 preflight](https://github.com/ashini-x/parmar-ai/actions/runs/46123105776). [#429](https://github.com/ashini-x/parmar-ai/pull/429) restored the isolated release with empty Cron. [Deployment 46123746331](https://github.com/ashini-x/parmar-ai/actions/runs/46123746331) deployed `1f4af83b-dbc7-47d6-98d0-b1c431f7edd1` to [Arena staging](https://parmar-ai-arena-staging.thenewtongs.workers.dev/admin/login).
+[PR #433](https://github.com/ashini-x/parmar-ai/pull/433) merged at `f37d614076a926ae3871f2de3e853ebd18548ebf`. Its exact-ID dispatcher is a helper, not a bound Workflow. Before retry: 34/100 namespaces. PR head `164cf2f` passed preview `8465f5f6-4370-464a-83a6-c0fd1efc223a`, typecheck, Worker 589/589, Node 71/71 and Arena dry-run.
 
-[#430](https://github.com/ashini-x/parmar-ai/pull/430) recorded dedicated D1 `30df9bf6-e852-4f15-8fd7-43bd96cb1cdf`: migrations 0001–0003 applied, paused=1, no approved policy, cycles, cycle budgets or reservations. No deployed Cron schedules. These are foundation receipts, not fresh queries or Workflow acceptance.
+[Guarded staging deployment](https://github.com/ashini-x/parmar-ai/actions/runs/46131193765) passed. Independent read: Arena version `533357f9-5954-4724-b38a-69f098000bf5` at 100%; login smoke passed. Dedicated D1 migrations 0001–0003; paused=1, policies/cycles/reservations=0. Empty Cron. No provider calls. Production deployment `ff0acda5-5b05-45e6-b4dc-ffd2713db0b2` unchanged at version `954a3743-71ac-4c28-b88d-960bfab9ef96` (100%).
 
-[#431](https://github.com/ashini-x/parmar-ai/pull/431) bounded preflight runtime. CLI write access restored; [manual dispatch](https://github.com/ashini-x/parmar-ai/actions/runs/46125995422) passed preflight with zero rows changed and deployment skipped. No new deployment, model calls, qualification, registry or production change in this documentation checkpoint.
-
-- [ ] S1: dispatch the exact durable Workflow instance from authenticated, CSRF-protected staging controls; persist stable attempt IDs and outcomes. Test crash/retry, pause and budget denial with no-cost providers. Keep Cron empty.
-
-Branch `sie/exact-instance-dispatch` adds the isolated D1-to-Workflow dispatch primitive and mock lost-response/replay coverage; no binding or provider is enabled. Fresh staging read: recorded Worker version at 100%, no schedules; D1 paused, three migrations, zero policies, cycles, cycle budgets and reservations.
-- [ ] Wire the dedicated staging-only Workflow class and binding to this primitive through authenticated CSRF-protected manual controls; persist mock attempt outcomes before enabling inference.
-
-[PR #433](https://github.com/ashini-x/parmar-ai/pull/433), implementation `cca51f49`: typecheck, Node 71/71, Worker 589/589 and Arena dry-run passed. Cloudflare preview build `8a555363-2186-46a5-a0a0-9eb4de0870ad` failed; build-details API returned 401/12006. Diagnose via Workers Builds read access and require a passing head check before merge. No deployment or provider spend.
-
-Preview retry: namespace inventory returned 34 total (66 free of 100). GitHub validation passed at `383a5ee`; the Cloudflare check failed there. Retry via this branch push, without changing deployment settings. Verify the new head’s preview check before merge.
+- [ ] S1: bind a dedicated staging Workflow via a staging-only entrypoint; invoke exact-ID dispatch from authenticated CSRF-protected manual controls. Persist mock attempt IDs/outcomes; verify crash, timeout, budget denial and pause before scheduling or spending.
