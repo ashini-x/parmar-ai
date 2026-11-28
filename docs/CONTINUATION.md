@@ -1,5 +1,5 @@
-# Arena foundation
+# Arena foundation recovery
 
-The main-only sentinel requests an account, database, and zero-row D1 write check. No migration or deployment is part of the preflight. Production cutover remains unauthorized.
+[Preflight 46123105776](https://github.com/ashini-x/parmar-ai/actions/runs/46123105776) verified the expected account, staging D1 identity and zero-change write. The original run cannot be rerun with the fine-grained PAT. Recovery uses the unchanged Arena deployment workflow on a new Arena-only push explicitly declaring no Cron schedules. Do not activate or claim deployment until the migration ledger, pause state and login smoke are verified.
 
-- [ ] Verify the matching preflight job; recover the foundation via Arena-classified deployment only on success.
+- [ ] Verify guarded deployment and record the live foundation receipt.
