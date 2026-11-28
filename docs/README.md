@@ -47,6 +47,20 @@ The generic Telegram runtime should be copied independently from Parmar's SSC/Fa
 
 **Arena Engineer and Auto-Router checkpoint (2026-11-22):** PR #418 merged at `1269e3bcbc4c9b4ed422a110747900c3ddfbce71`; staging deploy run `44965979224` deployed Worker v18 (`9faabc81-f914-4294-aac1-9507c296199e`) at 100% and admin login smoke passed. Release validation `44965979217` passed and production deployment was skipped. The 15-second/8-second bounded Auto policy and per-attempt/Vertex timings are staging-only. Repeated benchmark and authenticated Engineer v2 report acceptance remain pending; no measured model improvement is claimed.
 
+## SSC Intelligence Engine — SIE Autopilot
+
+**Canonical specification:** [SSC_INTELLIGENCE_ENGINE_AUTOPILOT_SPEC.md](SSC_INTELLIGENCE_ENGINE_AUTOPILOT_SPEC.md). It defines the four-hour staging discovery/qualification system, D1 canonical registry, KV serving snapshots, existing Arena replacement, shared router, and the staged-to-production migration.
+
+**Cline implementation handoff:** [SSC_INTELLIGENCE_ENGINE_CLINE_HANDOFF.md](SSC_INTELLIGENCE_ENGINE_CLINE_HANDOFF.md). This is the copy/paste coding-agent takeover prompt. It assumes the owner has already configured FreeModel API 6.2 Astra with Medium effort in both Cline Plan and Act Mode; no model setup or re-verification is required. It defines staging-first execution, explicit production gates, and prompt-link updates after every milestone/deploy/success.
+
+**ChatGPT discussion handoff:** [SSC_INTELLIGENCE_ENGINE_CONTINUATION_PROMPT.md](SSC_INTELLIGENCE_ENGINE_CONTINUATION_PROMPT.md). Start a new ChatGPT conversation with this prompt to review Cline's plans/reports, discuss architecture and token/spend trade-offs, and independently verify evidence before costly steps.
+
+**Final production outcome:** FreeModel-only student answer generation after owner-approved cutover, with **no Gemini/Vertex fallback**. Gemini 3.8 Flash HIGH remains the isolated staging benchmark reference. All-FreeModel failure uses bounded Queue recovery and a controlled student-safe failure state. A four-question 4/4 smoke pass is only a full-qualification entry gate; production requires independent parity across Quant, GS, English and Reasoning, separate vision qualification and latency/reliability acceptance.
+
+**Current status (2026-11-28):** PR #422 remains a documentation-only change. The existing Arena/FreeModel foundations exist, but SIE KV, Workflow, four-hour Cron, registry, autonomous benchmarks, shared router and production FreeModel-only integration have not been implemented. See the specification's status matrix and the two handoffs for the current next task.
+
+**Historical planning record:** [SSC_INTELLIGENCE_ENGINE_PLAN_AUDIT.md](SSC_INTELLIGENCE_ENGINE_PLAN_AUDIT.md). Treat it as historical/read-only; do not resume its superseded plan-only workflow.
+
 ## BRVIN — current source of truth
 
 **For every new BRVIN chat, start with [BRVIN_2_MASTER_PLAN.md](BRVIN_2_MASTER_PLAN.md).** It is the current continuation handoff, not an archive or aspirational plan. It points to the only active product-scope, architecture, contract and operator references.
