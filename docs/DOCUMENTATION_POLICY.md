@@ -81,3 +81,10 @@ For every SIE implementation, experiment-runner, qualification, registry or runt
 - Mark every item as proposed, implemented, tested, deployed or owner-accepted. Never infer deployment or acceptance from a passing build.
 - Keep provider secrets, private student data and unredacted benchmark payloads out of documentation, commits and workflow logs.
 - A behavior-changing SIE PR is not ready to merge while its specification and continuation prompt are stale.
+
+
+## SIE dual-handoff and checkpoint-link rule
+
+The SIE workstream maintains three synchronized documents: the canonical Autopilot specification, the Cline implementation handoff, and the ChatGPT discussion continuation prompt. After every SIE milestone, commit/PR checkpoint, CI/test result, staging deployment, benchmark/qualification event, registry promotion/demotion/rollback, production deployment/cutover or incident, update all three in the same PR/change and update the documentation index.
+
+Every Cline checkpoint/final response must include current direct GitHub links to both handoff prompts and the active PR. Links must point to the current branch files, not an outdated local revision. The ChatGPT prompt must accurately reflect the latest Cline-reported state while distinguishing owner-reported claims from independently verified evidence.

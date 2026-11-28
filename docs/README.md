@@ -49,11 +49,17 @@ The generic Telegram runtime should be copied independently from Parmar's SSC/Fa
 
 ## SSC Intelligence Engine — SIE Autopilot
 
-**Canonical specification:** [SSC_INTELLIGENCE_ENGINE_AUTOPILOT_SPEC.md](SSC_INTELLIGENCE_ENGINE_AUTOPILOT_SPEC.md). **New-chat build handoff:** [SSC_INTELLIGENCE_ENGINE_CONTINUATION_PROMPT.md](SSC_INTELLIGENCE_ENGINE_CONTINUATION_PROMPT.md). This workstream builds an autonomous, bounded-cost model discovery and benchmark laboratory on top of the existing Standard SSC Model Arena. Its mandatory SIE-CORE-001 gate requires a FreeModel-powered candidate to match or exceed Gemini 3.8 Flash HIGH overall and independently in Quant, GS, English and Reasoning; no aggregate score may hide a weak subject. It also requires no regression in first-useful-answer and complete-answer latency, separate text/vision qualification, background-only model discovery, a cached serving registry and owner-controlled production promotion.
+**Canonical specification:** [SSC_INTELLIGENCE_ENGINE_AUTOPILOT_SPEC.md](SSC_INTELLIGENCE_ENGINE_AUTOPILOT_SPEC.md). It defines the four-hour staging discovery/qualification system, D1 canonical registry, KV serving snapshots, existing Arena replacement, shared router, and the staged-to-production migration.
 
-The Autopilot laboratory is isolated from the live Telegram request path and bulk production Cloudflare resources. The first build deliverable is a manually triggerable, budget-bounded end-to-end workflow that emits evidence and an Engineer report; a smoke run is not parity certification. See the specification for status, evidence and mandatory documentation updates on every SIE PR.
+**Cline implementation handoff:** [SSC_INTELLIGENCE_ENGINE_CLINE_HANDOFF.md](SSC_INTELLIGENCE_ENGINE_CLINE_HANDOFF.md). This is the copy/paste coding-agent takeover prompt. It requires FreeModel API 6.2 Astra in both Cline Plan and Act Mode, staging-first execution, explicit production gates, and updated prompt links after every milestone/deploy/success.
 
-**Historical planning record:** [SSC_INTELLIGENCE_ENGINE_PLAN_AUDIT.md](SSC_INTELLIGENCE_ENGINE_PLAN_AUDIT.md). Its original plan-only prompt is superseded by the current continuation prompt above.
+**ChatGPT discussion handoff:** [SSC_INTELLIGENCE_ENGINE_CONTINUATION_PROMPT.md](SSC_INTELLIGENCE_ENGINE_CONTINUATION_PROMPT.md). Start a new ChatGPT conversation with this prompt to review Cline's plans/reports, discuss architecture and token/spend trade-offs, and independently verify evidence before costly steps.
+
+**Final production outcome:** FreeModel-only student answer generation after owner-approved cutover, with **no Gemini/Vertex fallback**. Gemini 3.8 Flash HIGH remains the isolated staging benchmark reference. All-FreeModel failure uses bounded Queue recovery and a controlled student-safe failure state. A four-question 4/4 smoke pass is only a full-qualification entry gate; production requires independent parity across Quant, GS, English and Reasoning, separate vision qualification and latency/reliability acceptance.
+
+**Current status (2026-11-28):** PR #422 remains a documentation-only change. The existing Arena/FreeModel foundations exist, but SIE KV, Workflow, four-hour Cron, registry, autonomous benchmarks, shared router and production FreeModel-only integration have not been implemented. See the specification's status matrix and the two handoffs for the current next task.
+
+**Historical planning record:** [SSC_INTELLIGENCE_ENGINE_PLAN_AUDIT.md](SSC_INTELLIGENCE_ENGINE_PLAN_AUDIT.md). Treat it as historical/read-only; do not resume its superseded plan-only workflow.
 
 ## BRVIN — current source of truth
 

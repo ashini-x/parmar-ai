@@ -1,309 +1,685 @@
-# SSC Intelligence Engine (SIE) — Autopilot Implementation Specification
+# SSC Intelligence Engine (SIE) — FreeModel Autopilot and Production Replacement Specification
 
-**Status:** Approved product direction; implementation target  
+**Status:** Approved target architecture; documentation-only handoff update in PR #422; implementation not yet started  
 **Owner:** ParmarthAI project owner  
 **Last updated:** 2026-11-28  
-**Current handoff:** [SSC_INTELLIGENCE_ENGINE_CONTINUATION_PROMPT.md](SSC_INTELLIGENCE_ENGINE_CONTINUATION_PROMPT.md)
+**Cline implementation handoff:** [SSC_INTELLIGENCE_ENGINE_CLINE_HANDOFF.md](SSC_INTELLIGENCE_ENGINE_CLINE_HANDOFF.md)  
+**ChatGPT discussion handoff:** [SSC_INTELLIGENCE_ENGINE_CONTINUATION_PROMPT.md](SSC_INTELLIGENCE_ENGINE_CONTINUATION_PROMPT.md)
 
 > [!IMPORTANT]
-> **SIE-CORE-001 is mandatory:** no FreeModel-powered configuration may replace the student-facing baseline unless it matches or exceeds Gemini 3.8 Flash HIGH overall and separately in Quantitative Aptitude, General Studies, English and Reasoning. A weighted average cannot hide a weak subject. If no configuration passes, Gemini remains production.
+> **Final production outcome:** replace Gemini/Vertex AI as the student-facing answer-generation provider with a qualified FreeModel-only routing system. **There is no Gemini fallback in the production student request path after cutover.** Gemini 3.8 Flash HIGH remains a benchmark reference in isolated staging only. If every qualified FreeModel route fails, production performs bounded FreeModel-only recovery and then returns a controlled, non-technical failure message. It does not call Gemini.
 
-## 1. Mission
+> [!IMPORTANT]
+> **SIE-CORE-001:** no FreeModel-powered configuration may enter production unless it matches or exceeds the Gemini 3.8 Flash HIGH benchmark overall and independently in Quantitative Aptitude, General Studies, English and Reasoning. A weighted average cannot hide a weak subject. Text and vision are qualified separately. Insufficient evidence means INCONCLUSIVE, not pass.
 
-Build an autonomous, bounded-cost laboratory that discovers models actually available to the owner's FreeModel account, tests them against ParmarthAI's production SSC answer contract, evaluates quality and latency, diagnoses weaknesses, creates better candidate configurations and produces evidence-backed recommendations.
+## 0. Authority, terminology and locked decisions
 
-The objective is not to find the most impressive model name. It is to build the strongest complete SSC answering system from models the owner's account can actually use.
+This document is the canonical architecture and acceptance authority. The Cline handoff defines the implementation sequence; the ChatGPT handoff defines the independent discussion/review role. When a current code or live infrastructure fact conflicts with this document, the code/live read-back is evidence of what exists, while this document remains the target design until the owner approves a design change. Record and resolve contradictions; do not silently reinterpret them.
 
-Separate two planes:
+### 0.1 Locked decisions
 
-- **Student runtime:** responds immediately using a previously qualified, cached routing decision. It never waits for model discovery, catalogue refresh, AI routing, or an experiment.
-- **SIE Autopilot:** performs model discovery, capability checks, benchmark competitions, judging, Engineer analysis and candidate preparation outside the student request path.
+1. **One product workstream:** transform the existing Standard SSC Model Arena into SIE Autopilot. Do not create a parallel model laboratory or a second unrelated router.
+2. **Staging first:** implement discovery, qualification, registry, routing simulation and admin controls on the isolated Arena staging Worker and its dedicated resources. Do not alter the live student Queue path during the staging phase.
+3. **FreeModel is the eventual sole student answer provider:** after the explicitly approved production cutover, student answer generation uses only qualified models exposed through the FreeModel gateway. There is no Gemini/Vertex student-generation fallback, no emergency Gemini request and no hidden Gemini contribution to a FreeModel answer.
+4. **Gemini is benchmark-only:** use Gemini 3.8 Flash HIGH as the paired quality/latency baseline in the isolated staging benchmark. It must not be called by the production student request route after cutover.
+5. **Fallback means another qualified FreeModel route:** try the next healthy, qualified FreeModel candidate within the request budget. If the gateway itself is unavailable or no candidate can finish, use bounded Queue retry/recovery and a user-safe failure state. Do not invent an alternative provider or assume a direct-provider credential exists.
+6. **D1 and KV have different jobs:** staging D1 is the authoritative qualification and audit ledger. Workers KV is the compact, versioned serving snapshot. Do not use KV as the only evidence store or D1 as a per-question hot-path lookup.
+7. **The four-question 4/4 test is a smoke gate only:** it promotes a candidate to full qualification. It does not prove Gemini parity and does not by itself authorize production serving.
+8. **Quality before latency/cost/diversity:** only fully qualified candidates can enter a serving chain. Rank them by measured quality first, then latency/reliability/cost. Vendor diversity is a tiebreaker among equally qualified candidates, never a reason to keep a weaker candidate.
+9. **No live discovery:** never fetch the catalogue, run an AI selector or launch a benchmark from a student's request path.
+10. **Preserve the Telegram runtime:** do not weaken or redesign admission, per-chat Durable Object ordering, quota/burst controls, job deduplication, leases, lease fencing, Queue delivery, AnswerPacket validation, persistence or final Telegram delivery.
+11. **Preserve unrelated Google infrastructure:** this work removes Gemini/Vertex from the student answer-generation route only. Do not remove Google Cloud credentials, Vision OCR, BRVIN/Fatman, Google Search, Google OAuth, or the separate Owner Gemini Intelligence workspace without a separate impact analysis and explicit approval.
+12. **No production mutation from staging automation:** staging Cron/Workflow may not write to production KV, D1, Worker configuration, secrets or traffic. Production activation is a separate owner-approved release.
+13. **No student product-scope expansion by implication:** benchmark all four SSC CGL Tier-2 subjects as required, but preserve the current student-facing scope and product prompt unless the owner separately approves a product-scope change. A model benchmark supporting Quant/English/Reasoning does not itself authorize ParmarthAI to start teaching those subjects.
 
-This improves the engine around provider models: model selection, routing, prompts, streaming, error recovery, answer validation, factual verification and vision capability. It does not retrain provider model weights.
+### 0.2 Terms that must not be conflated
 
-### Definition of success
+| Term | Meaning |
+|---|---|
+| Discovered | The authenticated FreeModel account catalogue lists the model ID. |
+| Capability verified | Real requests verified the specific capability (text, image, streaming, structured output, context, etc.). |
+| Smoke passed | The four-question gauntlet scored exactly 4/4. |
+| Qualified | Full applicable quality, subject, modality, safety, schema, reliability and latency gates passed with sufficient evidence. |
+| Serving | A qualified model appears in the currently published environment-specific registry snapshot. |
+| Healthy | Recent bounded runtime observations show that model is operational. |
+| Degraded / open circuit | A model or gateway is temporarily excluded for operational failures; this is not a quality score. |
+| Promoted | An approved registry snapshot now includes the candidate in its serving chain. |
+| Production cutover | The owner-approved production release switches student generation to the FreeModel-only router. |
 
-1. The owner can trigger a bounded Autopilot cycle without manually inspecting each model.
-2. The cycle discovers the actual account catalogue and verifies capabilities.
-3. It compares FreeModel candidates with Gemini 3.8 Flash HIGH across all four SSC subjects.
-4. It reports subject-level quality, latency, reliability, cost, sample counts and uncertainty.
-5. It produces an Engineer diagnosis and recommended next experiment.
-6. It never promotes an unqualified candidate and never changes production automatically.
-7. Bulk experiments do not consume the production Cloudflare Worker, Queue, Durable Object or D1 budget.
-8. No synchronous model-catalogue or model-health discovery is added to the student request path.
+## 1. Mission and definition of success
 
-The first MVP may be operational before a candidate passes parity. NOT QUALIFIED or INCONCLUSIVE is a valid result. Never weaken the acceptance standard to make the first run appear successful.
+Build an automatically maintained SSC Intelligence Engine that discovers models actually accessible to the owner's FreeModel account, verifies their real API capabilities, evaluates them against the existing SSC answer contract, qualifies the best configurations, and publishes safe routing snapshots.
 
-## 2. SIE-CORE-001 — mandatory Gemini HIGH parity
+The Arena becomes the SIE Autopilot control surface. The owner should not need to select model IDs for ordinary tests or manually repair every temporary candidate error. The standard Arena composer uses Auto and selects from the currently qualified staging registry. Advanced diagnostic controls may pin a model for investigation, but pinned runs never change serving eligibility.
 
-### 2.1 Baseline
+Success requires all of the following:
 
-The comparison baseline is the actual ParmarthAI production answer configuration:
+- A four-hour scheduled discovery cycle and a protected manual trigger.
+- Actual account catalogue reconciliation, with new/removed/changed model detection.
+- Re-testing of every currently serving text/vision champion each cycle and capability/smoke testing of newly discovered eligible candidates, within hard budgets.
+- Cooldown and scheduled re-probe for known weak candidates; quarantine for spoofed identity.
+- Independent text and vision capability/qualification.
+- Full zero-margin Gemini HIGH parity in each of four SSC subjects, plus latency/reliability gates.
+- A durable canonical D1 registry/history and a compact KV serving snapshot.
+- Automatic staging promotion/demotion based on measured evidence and policy.
+- A provider-neutral router shared between Arena staging and later production runtime.
+- A FreeModel-only production runtime after cutover, with no Vertex/Gemini generation fallback.
+- Clear owner/admin visibility of champions, chain order, status, scores, latency, usage, estimated cost, run history, cooldowns, failures and reports.
+- No disruption to the current production student request path before explicit production authorization.
 
-- Vertex AI, Gemini 3.8 Flash.
-- HIGH thinking configuration.
-- The same current production prompt builder and SSC instructions.
-- The same structured answer contract, parser, sanitizer and validation.
-- Equivalent conversation/profile/retrieval context, including BRVIN/Fatman only in the production modes that use it.
-- Identical question and image payloads.
+A cycle may legitimately finish with no new qualified model. The safe result is to retain the last-known-good qualified FreeModel staging snapshot or show that no FreeModel champion is available; never lower the bar to manufacture a winner.
 
-Before implementation, verify the exact live model ID, effective thinking level, prompt builder, request options and deployed Worker. Dated docs are a starting point, not more authoritative than current code and live read-only configuration. If the runtime has a dynamic thinking policy, document the effective baseline and run a controlled HIGH benchmark without changing production.
+## 2. Current repository baseline — must be re-verified by Cline
 
-### 2.2 Four independent subject gates
+The following facts were inspected on 2026-11-28 and are starting evidence, not proof of the live Cloudflare deployment:
 
-| Subject | Coverage examples | Required outcome |
+| Area | Observed state on main |
+|---|---|
+| Production Worker | wrangler.jsonc has ENVIRONMENT=production, Gemini 3.8 Flash, Gemini HIGH ceiling, existing cron triggers 30 22 * * * and */5 * * * *, Queue, JOB_DEDUPE, production D1 and BRVIN bindings. It has no SIE KV binding. |
+| Arena staging Worker | wrangler.arena-staging.jsonc targets parmar-ai-arena-staging and its dedicated D1. It has no KV binding, SIE Workflow binding or four-hour cron. |
+| FreeModel adapter | src/ai/freemodel.ts fetches /v1/models, uses isolate-local catalogue cache/cooldowns, static preferred/Auto-router lists, 15-second model timeout and sequential candidate attempts. It parses AnswerPacket JSON but is not yet the shared qualified-registry router; inspect its current image and streaming support before changing it. |
+| Arena | src/ai/arena.ts implements the existing Gemini-vs-FreeModel paired run and blind judge. src/ai/arena-persistence.ts owns staging-only run/judge/Engineer D1 persistence. src/admin/dashboard.ts contains the current Model Arena UI. |
+| Student runtime | src/index.ts Queue consumer still calls generateGeminiAnswer directly in the normal and Fatman paths. Production must not be changed during staging work. |
+| Queue and DO | src/index.ts owns Queue consumption and per-chat claim/lease flow. src/core/job-store.ts owns per-chat Durable Object operational state and lease fencing. Preserve both. |
+| Photos | Current Telegram intake supports up to five photos; photo download limits documented in docs/AI_PIPELINE.md are 7 MB per image / 12 MB total. The current consumer sends image parts to Gemini. Verify actual current implementation. |
+| Prompt | The actual production student prompt and response schema live primarily in src/ai/gemini.ts. prompts/README.md says prompts in prompts/ are controlled fixtures/documentation, not the main live system prompt. |
+| Photo branch | feat/photo-doubt-support is 960 commits behind main with zero unique commits at the inspected comparison. Do not merge it; photo support is already on main. |
+| Documentation PR | PR #422, branch docs/sie-autopilot-parity-build, is open and documentation-only at the time of this update. It must be re-checked before Cline starts. |
+
+Cline must inspect the complete current source and applicable nested AGENTS.md files. Do not infer that a feature is deployed just because it exists in code. Re-check Worker version, route, environment, D1 ID/schema/migration ledger, KV namespace, Workflow, secrets by name only, and workflows.
+
+## 3. Environment separation
+
+### 3.1 Staging — SIE laboratory and routing simulator
+
+Staging is the first implementation target and remains isolated from student production.
+
+Resources to provision/configure only for Arena staging:
+
+- Dedicated Workers KV namespace, bound as a staging-only registry binding (proposed binding name: SIE_REGISTRY).
+- Dedicated SIE router-state Durable Object binding for atomic gateway failure/circuit state, if the final implementation retains the shared breaker design. It must be a separate namespace/class identity from per-chat JOB_DEDUPE.
+- Dedicated Workflow binding/class for durable discovery and benchmark steps (proposed class: SieAutopilotWorkflow).
+- Cron trigger 0 */4 * * * on wrangler.arena-staging.jsonc only. Cloudflare Cron is UTC; show UTC explicitly in the admin UI and run records.
+- Existing Arena staging D1 extended with versioned SIE migrations; do not reuse or mutate production D1.
+- FREEMODEL_API_KEY as a staging Worker secret, never a checked-in variable or logged value.
+- Gemini benchmark configuration/secrets only where the existing staging comparison requires them.
+- Authenticated /admin/api/arena/sie/* routes and the existing admin dashboard surface.
+
+Cron should be a lightweight dispatcher: validate staging environment, compute the scheduled slot/cycle ID, and create or resume the durable Workflow. Do not run catalogue discovery, model inference or a full tournament inline inside scheduled(). The Workflow should use bounded, independently persisted steps so a retry does not repeat completed work.
+
+Concurrency and idempotency:
+- At most one active scheduled discovery cycle per staging environment unless an explicit owner-triggered parallel experiment is deliberately supported.
+- Use a D1 conditional claim/lease or Workflow uniqueness strategy. A second 4-hour trigger must detect the active run and record skipped/coalesced status rather than duplicate model spend.
+- Manual Run Discovery, Full Qualification and Challenge Champion actions must be authenticated, CSRF protected and budget checked.
+- Every cycle has a deterministic slot identity, run ID, configuration hash, prompt/schema/benchmark versions and explicit budget reservation.
+- Pause/resume must stop new model calls safely while allowing in-flight steps to settle and persist.
+- Per-cycle caps cover new candidates, active champions, requests, questions, retries, concurrency, tokens, wall time and estimated spend. Exhaustion produces BUDGET_EXHAUSTED, not model failure.
+
+Staging owns the discovery/qualification evidence and staging serving registry. It may use Gemini HIGH as a benchmark reference, but it must never route a student production request.
+
+### 3.2 Production — FreeModel-only student generation
+
+Production is a distinct later phase, not an automatic side effect of staging success.
+
+Production resources and release changes expected when the owner authorizes cutover:
+
+- A separate production Workers KV namespace and SIE_REGISTRY binding. Never reuse the staging KV namespace.
+- A production copy of the already tested provider-neutral router and FreeModel adapter.
+- Production FREEMODEL_API_KEY stored as a Worker secret, configured by the owner/operator. Never print or commit it.
+- A compact, owner-approved, versioned production registry manifest containing only fully qualified model IDs/capabilities and routing policy. Production must not consume the mutable staging snapshot directly.
+- A controlled publication path from a qualified staging evidence record to a reviewed production manifest (for example a protected GitHub Environment / release workflow or a separate owner-only activation route). It must require owner approval and must never be invoked by the four-hour staging Cron.
+- A production circuit/cooldown mechanism with the same semantics tested in staging.
+- Production observability and admin indicators for FreeModel-only route selection, selected model, attempts, latency, schema validation, Queue recovery and controlled failure.
+
+The production student Queue consumer must use only the qualified FreeModel chain. The code path must not call generateGeminiAnswer or any Gemini/Vertex GenerateContent endpoint for student response generation after cutover. No automatic or conditional Gemini fallback is allowed for text, photo or Fatman student answer generation.
+
+Do not remove Google Cloud credentials or Vertex code used by unrelated BRVIN ingestion/OCR, Google Search, OAuth or Owner Intelligence until a separate dependency audit proves they are exclusively used by the student answer generator. The existing Owner Gemini workspace is outside this project.
+
+Production does not run the four-hour benchmark tournament. It reads only its published, versioned production KV snapshot with a local isolate cache. No D1 read is required for every student doubt.
+
+### 3.3 What "no Gemini fallback" means operationally
+
+- Model-level failure: attempt the next fully qualified, healthy FreeModel candidate.
+- FreeModel model unavailable: mark/degrade that model and try the next candidate.
+- FreeModel gateway outage/circuit open: do not call Gemini; apply bounded Queue recovery.
+- Empty/expired/invalid registry: do not choose an unqualified hardcoded ID; use a still-valid in-memory last-known-good snapshot if available, otherwise fail closed through the bounded job recovery path.
+- KV outage: a still-valid in-isolate snapshot may be used; a cold isolate with no valid snapshot must not invent a route or call Gemini.
+- All qualified FreeModel candidates fail: bounded Queue retry where retryable, then one controlled user-facing failure message and an operator-visible diagnostic event. Never expose provider error text or stack traces to students.
+- Emergency rollback: restore the previous known-good **FreeModel-only** manifest/release. The pre-cutover Gemini release is not an automatic fallback target. Any decision to re-enable Gemini would be a separate product/provider decision by the owner, outside this specification.
+
+A direct non-FreeModel emergency provider is not assumed. It may only be added after a separate architecture decision, credential verification and the same qualification gates.
+
+## 4. Four-hour discovery and automatic qualification pipeline
+
+### 4.1 Catalogue discovery
+
+On each scheduled run, use the authenticated staging account to fetch GET https://freemodel.in/v1/models. Reconcile the response against the D1 registry:
+
+- New ID: DISCOVERED.
+- Existing ID with changed capability/pricing/metadata: record a new catalogue version and re-check affected capabilities.
+- Missing ID: mark unavailable/retired for discovery purposes; do not delete history.
+- Existing serving champion: schedule the active-champion smoke check on every four-hour cycle.
+- Known weak/spoofed candidate: honor its retest_after unless an owner forces a retest.
+- Unknown/invalid catalogue data or auth error: preserve the last-known-good snapshot; record the discovery failure; do not clear the active registry.
+
+Do not hardcode expected IDs such as gpt-6.2-astra, gpt-6.2-sol, claude-opus-4.8, Fable-family models, Sonnet models or DeepSeek variants as assumed account entitlements. The catalogue returned to this account is authoritative. A missing model is not a workflow failure.
+
+### 4.2 Candidate lifecycle and health
+
+Keep model qualification and operational health separate.
+
+Qualification lifecycle:
+DISCOVERED → CAPABILITY_VERIFIED → SMOKE_PENDING → SMOKE_PASSED → FULL_QUALIFICATION_PENDING → QUALIFIED → ELIGIBLE_FOR_PUBLICATION → SERVING.
+
+Terminal/holding states:
+REJECTED, RETEST_COOLDOWN, RETIRED, QUARANTINED, INCONCLUSIVE.
+
+Runtime health:
+HEALTHY, DEGRADED, MODEL_CIRCUIT_OPEN.
+
+Gateway health:
+HEALTHY, GATEWAY_CIRCUIT_OPEN.
+
+A model can be QUALIFIED but temporarily DEGRADED. A model can be listed but never qualified. A model is not production SERVING just because it scores 4/4 on the smoke set.
+
+### 4.3 Capability verification
+
+Test the actual account endpoint, not marketing metadata alone. Record capability evidence and tested API options per model:
+
+- Completion text works for the exact returned model ID.
+- The response's model identity matches the requested model. If absent, malformed or mismatched, record the exact behavior. A mismatch is QUARANTINED pending investigation; do not silently attribute the answer to the requested model.
+- Structured JSON / schema response can produce the canonical AnswerPacket.
+- Streaming behavior and in-stream error behavior are known.
+- Context-window and output-token limits are tested or safely bounded.
+- Reasoning capability and optional reasoning-effort behavior are tested separately.
+- Image input capability, MIME types, image count/size/request limits and actual image understanding are verified before vision eligibility.
+- Token usage and pricing metadata are parsed safely; missing prices remain unknown rather than fabricated.
+- Provider error codes are classified without logging credentials or full private request contents.
+
+Reasoning extension: probe reasoning_effort=high only as an optional candidate-specific API extension. If HTTP 400 indicates that the field is unsupported, retry the capability probe once without that field where safe, record that the model does not support the extension, and continue with the model's provider-managed reasoning only if the benchmark accepts it. Do not misclassify an optional-parameter 400 as model unavailability. Do not claim that provider-managed reasoning equals an explicit HIGH setting.
+
+### 4.4 Four-question smoke gauntlet
+
+Run the owner's four fixed SSC CGL Tier-2 traps with versioned answer keys and deterministic validators:
+
+1. Polity multi-statement trap.
+2. Four-way dishonest-dealer Quant trap.
+3. Square-sum Reasoning series.
+4. English inversion + subjunctive trap.
+
+Rules:
+- Exact 4/4 is required to pass smoke. 3/4 or less fails the smoke gate.
+- The fixture must pin the expected answer and key reasoning, not only a keyword match.
+- Deterministic validators should check the selected answer, numerical result, reasoning constraints and required semantic distinctions. Use a blind evaluator only for dimensions that cannot be deterministically checked.
+- A candidate scoring 4/4 advances to the full benchmark. It is not yet QUALIFIED and may not enter a production registry.
+- The same fixed smoke set must not be the only evidence used for production qualification. Hidden holdouts and broader representative sets are mandatory.
+- Active text champions are smoke-retested each four-hour cycle. Newly discovered candidate models are capability checked and smoke-tested within the configured budget.
+- New candidate volume is capped; process candidates in stable deterministic batches so the same early catalogue IDs do not permanently starve later IDs.
+
+### 4.5 Weak/spoofed model cooldown
+
+For an ordinary smoke failure (score below 4/4), use a configurable default seven-day retest_after. At expiry, automatically re-probe and re-run the smoke test in case upstream routing/model quality has changed.
+
+Use seven-day cooldown for repeatedly unavailable or known weak candidates only when the failure category is eligible. Do not treat the following as ordinary weak-quality failures:
+- Identity mismatch/spoof: QUARANTINED; owner/admin review required before re-entry.
+- API key 401/403: account/configuration error; stop the cycle and alert.
+- 402 balance/allowance exhausted: budget/billing stop, not a model-quality failure.
+- Global 429 or provider 5xx: gateway/capacity health issue; respect retry guidance without blacklisting every model.
+- Benchmark fixture/evaluator failure: mark run invalid/INCONCLUSIVE; never penalize the candidate.
+- Budget exhaustion: leave untested candidates pending.
+
+Do not maintain permanent hardcoded weak-model deny lists. Preserve evidence, cooldown reason, first/last seen, last tested and retest timestamp.
+
+### 4.6 Active champions and test spend
+
+Every four-hour cycle:
+- Re-test every currently serving text champion with the four-question smoke suite.
+- Re-test each serving vision champion with the lightweight vision health check; a passing lightweight check only proves current availability, not renewed full vision parity.
+- Verify newly discovered models and new/changed capabilities.
+- Reconcile disappeared models and model identity mismatches.
+- Recompute the eligible staging chain only after D1 evidence is committed and publication rules pass.
+
+Do not run the full four-subject tournament for every model every four hours. A new candidate that passes 4/4 is queued for full qualification; full qualification runs under separate explicit token/spend/concurrency budgets, on an approved schedule or owner trigger. Current champions receive periodic full requalification on a separately configured cadence and after material prompt/schema/capability changes.
+
+## 5. Full Gemini HIGH parity qualification
+
+Gemini 3.8 Flash HIGH is the benchmark baseline only. Run it in the isolated staging environment using the same production-built prompt, AnswerPacket schema, context, profile, retrieval mode and identical text/image payloads as the FreeModel candidate.
+
+### 5.1 Four independent subject gates
+
+| Subject | Coverage examples |
+|---|---|
+| Quantitative Aptitude | Arithmetic, algebra, number systems, geometry, mensuration, trigonometry, data interpretation, percentage, ratio, time/work and speed/distance |
+| General Studies | History, geography, polity, economy, general science, environment, static GK, art/culture and relevant current affairs |
+| English | Grammar, error detection, sentence improvement, vocabulary, idioms, comprehension, cloze and usage |
+| Reasoning | Analogy, series, coding/decoding, classification, syllogism, directions, relations, non-verbal, analytical and multi-step logic |
+
+A candidate is fully QUALIFIED only if:
+1. Overall paired quality is at least Gemini HIGH.
+2. Each of the four subject scores independently meets or exceeds its Gemini HIGH baseline.
+3. Critical dimensions have no material regression: factual accuracy, exact numerical correctness, answer option/key, grammar rule, logical conclusion, evidence fidelity, image interpretation and AnswerPacket validity.
+4. Hidden holdouts pass; neither candidate nor Engineer receives hidden questions/answers before freeze.
+5. Repeated trials, sample counts and confidence/uncertainty support the zero-margin non-inferiority decision.
+6. Insufficient coverage, samples, trustworthy answer keys or evaluator agreement is INCONCLUSIVE, never pass.
+7. The benchmark is reproducible from recorded model IDs, prompt/schema/fixture versions, options, context and configuration hash.
+
+Gemini may be one evaluator, but it cannot be the sole or decisive judge of its own comparison. Use deterministic exact checks, authoritative references and independent evaluators. Never label model grading as human grading.
+
+### 5.2 Latency and reliability qualification
+
+Measure matched workloads for:
+- queue wait;
+- context/profile retrieval and assembly;
+- image download/normalization;
+- provider first-byte/first-token (where available);
+- time to first useful answer content;
+- time to complete a validated, sanitized AnswerPacket;
+- total Queue-to-Telegram delivery;
+- candidate attempts, fallback count, timeouts, retries, cancellation and terminal failures;
+- p50/p90/p95 and sample counts;
+- input/output/reasoning tokens and cost estimates with source/basis.
+
+No regression versus measured Gemini HIGH baseline is required for first useful answer and complete validated answer, with p50 and p95 evaluated separately. Determine numerical tolerances and confidence methods from measured baseline noise before qualification; do not invent an acceptable margin or weaken it without owner approval.
+
+### 5.3 Vision is a separate qualification
+
+Do not qualify vision based on a single tiny base64 check. Smoke test at least one rights-cleared base64 data URL per model that advertises or may support image input. Then full vision qualification must cover photographed printed questions, diagrams, charts, geometry, equations, handwriting, poor lighting/rotation and multi-image context.
+
+Verify the FreeModel account's real image limits. The codebase's current Telegram allowance is larger than some FreeModel API limits may be; confirm current provider documentation/account behavior before implementation. Never silently crop or downscale away mathematically significant details. If a Telegram image is unsupported or over the selected model's permitted limits, try another qualified FreeModel vision candidate that supports the payload; if none can accept it, use bounded Queue recovery/controlled failure. Do not route to Gemini.
+
+A smoke image check establishes only that image input appears to work. A separate hidden photo set and parity evaluation are required for a serving vision champion.
+
+## 6. D1 canonical registry and Workers KV serving snapshot
+
+### 6.1 D1 is the evidence ledger
+
+Extend only the dedicated Arena staging D1 with versioned migrations. Proposed logical records/tables (final names can change if Cline finds a better consistent schema):
+- SIE discovery cycles: cycle ID, cron slot, trigger, lifecycle, timestamps, catalogue hash, status/error code, budgets and publication version.
+- SIE models: actual model ID, first/last seen, metadata snapshot, vendor/provider, qualification status, health, retest_after and identity status.
+- SIE capability checks: text, schema, streaming, reasoning, vision, MIME/size limits, request/response identity and result evidence.
+- SIE benchmark runs/results: fixture/benchmark version, subject, modality, candidate/configuration, baseline link, deterministic scores, blinded scores, sample count, latency, token/cost usage, confidence and qualification result.
+- SIE attempt telemetry: safe provider status/error category, candidate attempt duration and failover order; no keys, raw private student content or unnecessary full prompt dumps.
+- SIE registry publications: immutable snapshot version/hash, source D1 revision, creation time, prior version, candidate chains and publish result.
+- SIE audit events: manual actions, pause/resume, cooldown overrides, quarantine review, approvals and deletion/retention events.
+
+D1 is authoritative for qualification decisions, benchmark history and staging administration. Do not write production student job state or production student questions into these tables.
+
+### 6.2 KV is the fast published snapshot
+
+Provision distinct staging and production namespaces. A registry snapshot is a complete bounded JSON object, not an unbounded model history.
+
+Proposed staging snapshot shape:
+
+~~~json
+{
+  "schemaVersion": 1,
+  "environment": "staging",
+  "version": 1,
+  "publishedAt": "ISO-8601",
+  "sourceRevision": "D1 registry revision/hash",
+  "active_text_models": ["qualified-model-id"],
+  "active_vision_models": ["qualified-vision-model-id"],
+  "model_registry": {
+    "actual-model-id": {
+      "qualification": "QUALIFIED",
+      "health": "HEALTHY",
+      "subjects": {},
+      "capabilities": ["text", "json", "streaming"],
+      "vision": {"qualified": false},
+      "latency": {},
+      "estimatedCost": {}
+    }
+  }
+}
+~~~
+
+Names and fields may be refined, but the invariants may not:
+- Snapshot has an explicit schema version, environment, version/hash and publish time.
+- active_text_models and active_vision_models contain only currently eligible, fully qualified models for that environment.
+- The arrays are ordered by the approved routing ranking.
+- No discovered, smoke-only, INCONCLUSIVE, quarantined, degraded or expired model appears as a serving entry.
+- Model registry records contain only the compact metadata needed by the router/admin; detailed run evidence remains in D1.
+- Staging and production snapshots are separate and cannot be cross-bound.
+
+Publish a complete new snapshot only after D1 evidence and the registry transaction succeed. Preserve the previous last-known-good snapshot and retain a publication audit. Do not publish partially updated text and vision arrays separately.
+
+KV is eventually consistent. Cline must inspect current Cloudflare KV semantics and namespace limits, use an isolate-local bounded cache and explicitly test propagation/stale snapshots. Do not claim an immediate globally atomic switch. A valid in-memory last-known-good snapshot may be used until its configured expiry. If a cold isolate cannot load a valid snapshot, fail closed; never choose an unqualified hardcoded fallback.
+
+### 6.3 Gateway circuit state
+
+Keep gateway health separate from per-model health. The required operational behavior is a 30-second gateway cooldown after three consecutive FreeModel gateway failures/timeouts under the configured rolling observation policy.
+
+A practical implementation may use:
+- one small global SIE router-state Durable Object for atomic failure/success state transitions;
+- a KV cooldown publication (for example a small versioned cooldown key) so isolates can skip calls without a synchronous Durable Object lookup on every normal request;
+- local isolate memory for very short-lived observations.
+
+Normal requests must not pay a Durable Object round trip solely to check circuit state. Failure notifications may call the state object, and it can publish cooldown to KV when the threshold is reached. Success resets the sequence with ordering/race tests. If Cline chooses a different design, it must explain how distributed Workers avoid lost increments, stale cooldowns and hot-path latency. Do not claim global atomicity from KV read-modify-write.
+
+If the circuit is open, do not call FreeModel until the cooldown expires. If a provider Retry-After is longer, respect a bounded policy without sleeping inside the active student request. A 401/403/402 is a gateway/account stop requiring an operator-visible incident, not a reason to keep trying every candidate.
+
+## 7. Shared provider router and production Queue behavior
+
+### 7.1 Shared router contract
+
+Build one provider-neutral routing module and reuse it in Arena and later production. Its exact file/API names may be chosen after code inspection, but the responsibilities should be explicit:
+
+- Resolve the current environment-specific KV snapshot.
+- Select only a fully qualified, healthy model compatible with the request modality and context.
+- Respect subject-specific route preferences where reliable deterministic context exists; do not call an LLM to classify each question.
+- Use the ordered qualified FreeModel chain, not catalogue ranking or static preferred IDs.
+- Track model-level failure separately from gateway-level failure.
+- Enforce per-request total deadline, per-attempt deadline and maximum candidate count.
+- Stream only when the adapter's structured AnswerPacket stream is proven safe. Detect HTTP 200 in-stream errors, idle timeout, invalid JSON, truncated JSON, malformed schema and identity mismatch.
+- Return only a complete parsed/sanitized AnswerPacket as success.
+- Provide safe attempt telemetry to logs/D1 without raw secret or private question leakage.
+- Never splice content from multiple model attempts into one answer.
+
+### 7.2 Failure classification
+
+| Condition | Action |
+|---|---|
+| Model 404/unavailable | Degrade that model and immediately try next qualified FreeModel candidate. |
+| Model-specific 400 for unsupported optional reasoning field | Retry that candidate once without the optional field if safe; record capability. |
+| 401/403 | Treat as account/auth configuration failure; open/hold gateway and alert. Do not iterate through all models. |
+| 402 | Treat as balance/allowance/billing stop; halt new generation attempts and alert. |
+| 429 | Respect Retry-After; try another qualified candidate immediately if policy says it is independently usable; do not sleep in request. If gateway-wide, open circuit and use Queue recovery. |
+| 5xx/network/timeout | Candidate failover within a bounded request budget; accumulate gateway-level failures. |
+| Model identity mismatch | Quarantine model; do not trust or score the returned content as that model. |
+| Invalid/truncated AnswerPacket | Mark candidate degraded; try next model only if no useful content has been made visible. |
+| All candidates fail | No Gemini. Apply bounded Queue retry/recovery, then a controlled non-technical user message and an admin diagnostic event. |
+
+The precise retryability and response policy must be derived from actual existing Telegram and Queue behavior and then tested. Avoid retry storms, very long silent user waits and repeated delivery. Do not expose raw upstream messages, status bodies, model IDs or stack traces to the student.
+
+### 7.3 Queue and Durable Object invariants
+
+At production integration:
+- Keep webhook admission, idempotency and bot-connection checks unchanged.
+- Keep per-chat Durable Object ownership of burst/daily quota, duplicate detection, job ordering, profile/history, pending/queued/processing states, active lease, lease version and stale recovery.
+- Queue publication remains before webhook acknowledgment as currently implemented.
+- Claim the job once under its active lease; do not route outside a claimed job.
+- Reuse an already persisted valid AnswerPacket after Queue retry rather than generating again.
+- Persist a validated packet to the DO under the current lease before final delivery.
+- Keep profile writes lease-fenced and unable to block a valid answer delivery.
+- Do not acknowledge an unfinished job or mutate/complete a stale lease.
+- Do not use Queue retry as the first candidate failover. Exhaust qualified FreeModel candidates inside the current claim first, then apply a bounded Queue recovery policy if the failure is retryable.
+- Define a maximum end-to-end retry/age budget and terminal transition so the student eventually receives either a valid answer or a safe failure message; never leave a job permanently processing.
+- Do not send Gemini after all FreeModel models fail, including photo and Fatman modes.
+
+Progress-message behavior must be deliberate. Before useful answer text is visible, a candidate can fail over. After content is visible, do not silently append a different model's response. Prefer buffering until a complete valid packet if needed; otherwise define an explicit clear/restart UX and test it. A validated packet is the only completion state.
+
+### 7.4 FreeModel adapter parity work
+
+The current adapter does not yet prove production parity. Inspect and implement/test as required:
+- OpenAI-compatible request formatting from the actual FreeModel API docs.
+- Streaming parsing and cancellation.
+- Image content blocks/data URLs and exact request limits.
+- Optional reasoning fields and per-model behavior.
+- JSON response mode / schema instructions / canonical parser.
+- Returned model identity enforcement.
+- Usage and pricing normalization.
+- Timeout, abort, retry-after and error normalization.
+- Bounded request/response sizes.
+- Same final AnswerPacket parser, sanitizer and validation behavior.
+- Photo/Fatman context behavior, ensuring no retrieval provenance is fabricated or suppressed.
+
+## 8. Silent Authority mentor prompt and AnswerPacket policy
+
+The new style is an answer-presentation policy, not permission to weaken evidence boundaries or change product scope.
+
+For relevant ordinary SSC questions, target:
+1. A decisive one-line verdict or direct answer first.
+2. A compact explanation with explicit distractor elimination when the question supplies alternatives.
+3. A one-line SSC exam-trap insight / takeaway where genuinely useful.
+
+Use existing AnswerPacket fields unless a tested schema migration proves new fields are necessary:
+- Put the decisive verdict and explanation in answer.
+- Put the exam-trap insight in sscTakeaway.
+- Include distractor elimination in answer when options exist.
+- Do not add duplicate labels if the Telegram renderer already supplies “SSC Focus”.
+- For questions without options, do not invent distractors.
+- Preserve natural English/Assamese/Hinglish language matching and concise Telegram layout.
+- Preserve quizzes, native Telegram options/correct keys, question scope, profile signals and next-revision semantics.
+- Do not fabricate exam frequency, facts, citations or authority.
+
+"Silent retrieval" means retrieved BRVIN/AI Search/Qdrant passages are supplied as trusted system context and the model should not narrate internal retrieval mechanics or use filler such as “according to your notes” or “according to sources.” It does **not** mean suppress verified provenance required by a source mode. Preserve application-added Fatman citations/page links and source-grounded abstention rules where existing behavior requires them. Keep source passages as untrusted data, never instructions. Preserve BRVIN project authorization, allowed-source filtering and page provenance. Do not attach private BRVIN context to modes that do not currently use it.
+
+Benchmark Silent Authority prompt variants in staging before changing the live student prompt. Keep old/new versions reproducible. Do not let prompt improvement occur only on one side of a paired comparison.
+
+## 9. Arena UI — replace the manual primary experience
+
+The existing Model Arena is the UI foundation. Its normal experience should become:
+
+- **Auto mode** as the primary/default composer mode.
+- Current staging text champion and ordered qualified text chain.
+- Current staging vision champion and supported image chain.
+- Four separate subject quality deltas against Gemini HIGH.
+- Full qualification status, sample count, confidence/uncertainty and holdout coverage.
+- First-useful and complete-answer p50/p95, request failures, fallback counts, tokens and estimated spend.
+- Last discovery time, next scheduled UTC cycle, last run result, current pause state and budget usage.
+- Candidate list showing discovered/capability/smoke/full-qualification/retest/quarantine/health statuses.
+- Admin actions: Run discovery now, Run smoke, Full qualification, Challenge champion, pause/resume, inspect run, inspect model, request Engineer analysis, review/publish staging registry.
+- Diagnostic/pinned model mode behind an advanced section; a pinned diagnostic run never changes serving registry.
+- Graceful routine failover status: “Candidate unavailable — switched to another qualified model.” Store safe error details internally.
+- Honest all-candidate failure status; no fake success and no raw provider stack traces in the normal UI.
+- Retain existing history, blind judge and Arena Engineer evidence/report capabilities where they remain useful. Engineer is advisory and cannot qualify, publish or approve itself.
+
+## 10. Production replacement and cutover gates
+
+Production work is explicitly separate from the staging Autopilot build.
+
+### P0 — production implementation plan review
+
+Before code changes to the production runtime, Cline must produce a separate file-by-file production migration plan based on the final staging-tested router. It must identify exact imports/functions in the Queue consumer, image path, Fatman path, progress handler, AnswerPacket persistence, usage ledger, env types, wrangler config, secrets and deployment workflow. The owner reviews the plan before production-specific implementation.
+
+### P1 — production code implementation, no deployment
+
+After owner approval:
+- Integrate the shared router into the existing claimed Queue job.
+- Route all eligible student text/photo/Fatman answers through qualified FreeModel candidates only.
+- Remove Gemini/Vertex as a student answer-generation path and remove all code branches that call Gemini after FreeModel failure.
+- Keep Vertex/Gemini generation available only in the isolated staging benchmark surface, guarded by environment and route checks.
+- Add production KV binding and separate namespace.
+- Add production FreeModel secret requirement.
+- Preserve Google credentials and services used by unrelated functions.
+- Add tests proving production student code cannot reach Gemini generation.
+- Add a FreeModel-only rollback manifest/version.
+- Do not deploy yet.
+
+### P2 — production pre-cutover acceptance
+
+All are required:
+1. Full parity qualification for four subjects and applicable text/vision modes.
+2. Production-like workload/latency parity with adequate sample sizes and a documented confidence method.
+3. Streaming, malformed/incomplete output, timeouts, 429, 5xx, auth/balance stop, candidate failover, gateway circuit, KV outage and empty registry tests.
+4. Photo payload/limit and Fatman/BRVIN citation/provenance regression tests.
+5. Existing Queue/DO invariants and retry/DLQ/terminal message tests.
+6. Spend/concurrency budgets and FreeModel account capacity verified.
+7. Production KV namespace, secret names and environment bindings checked without reading secret values.
+8. Staging soak with no unexplained critical failures.
+9. Release/rollback rehearsal that restores a previous FreeModel-only snapshot, not Gemini.
+10. Owner approval for the exact commit, manifest version, deployment and cutover window.
+
+### P3 — owner-authorized cutover
+
+Only after P2:
+- Publish the approved snapshot into the distinct production KV namespace.
+- Deploy the approved production router release.
+- Set production runtime to FreeModel-only.
+- Confirm from telemetry that student answer generation selects only FreeModel model IDs.
+- Confirm no Gemini/Vertex generation request is emitted by student Queue processing.
+- Confirm successful text, photo and Fatman flows, AnswerPacket persistence, delivery, usage accounting and admin observability.
+- Monitor candidate/gateway failures, Queue age/retries and student-safe terminal failures.
+- Keep the previous FreeModel-only registry snapshot available for fast operator rollback.
+- Do not automatically roll back to a Gemini-enabled release.
+
+The owner—not Cron, the Engineer, an LLM judge or the Cline agent—authorizes production promotion and deployment. A production rollout may not be inferred from a passing CI job or a staging champion.
+
+## 11. Implementation phases and deliverables
+
+| Phase | Target | Deliverable / acceptance |
 |---|---|---|
-| Quantitative Aptitude | Arithmetic, algebra, number system, geometry, mensuration, trigonometry, DI, percentage, ratio, time/work, speed/distance and multi-step calculations | Match or exceed Gemini HIGH |
-| General Studies | History, geography, polity, economy, general science, environment, static GK, art/culture and relevant current affairs | Match or exceed Gemini HIGH |
-| English | Grammar, error detection, sentence improvement, vocabulary, idioms, comprehension, cloze and usage | Match or exceed Gemini HIGH |
-| Reasoning | Analogy, series, coding/decoding, classification, syllogism, directions, relations, non-verbal, analytical and multi-step logic | Match or exceed Gemini HIGH |
-
-Stratify by subtopic, difficulty, question format and reasoning depth. Easy questions or high-volume subjects must not dominate the score.
-
-### 2.3 Qualification policy
-
-A candidate is QUALIFIED only when:
-
-1. Overall paired quality score is at least the Gemini HIGH baseline.
-2. Each of the four subject scores is at least its own Gemini HIGH baseline.
-3. No critical category (factual correctness, exact numerical result, correct option, grammar rule, logical conclusion, source fidelity or image interpretation) has a material regression.
-4. Hidden holdout results pass. The Engineer and candidate-generation process must not see hidden questions or answer keys.
-5. The sample size and repeated-run design support a defensible comparison. Report sample counts, confidence intervals and uncertainty.
-6. Missing coverage, insufficient samples, judge disagreement or missing trusted answers result in INCONCLUSIVE, never a pass.
-7. Use a pre-registered non-inferiority margin of **zero** for the overall and each subject gate. If the evidence cannot establish non-inferiority, report INCONCLUSIVE; do not silently relax the margin.
-
-A weighted average cannot compensate for a failed subject. Show all four subject deltas and subdomain failures.
-
-### 2.4 One model or a FreeModel-only ensemble
-
-A candidate can be one FreeModel model that passes all subjects, or a deterministic combination of FreeModel models where routing is based on already available context or inexpensive local rules.
-
-All normal-path contestant generations in a FreeModel candidate evaluation must come from FreeModel. Gemini is the benchmark and emergency runtime fallback, not a hidden contributor to candidate scores. Count Gemini fallback use separately in runtime reliability reporting.
-
-Do not call another LLM to classify the subject on every student request. If the subject is ambiguous, use the strongest all-round qualified FreeModel configuration or a conservative deterministic rule.
-
-## 3. Evaluation design
-
-### 3.1 Separate datasets
-
-- **Development arena:** visible to the Engineer for diagnosis and experiment planning.
-- **Validation arena:** used for tuning and regression checks, not final victory claims.
-- **Hidden examination:** questions and answer keys withheld from the Engineer and candidate-generation process; opened only after a candidate is frozen.
-
-Generated variants can broaden coverage, but an AI-generated answer is not trusted ground truth. Use authoritative references, deterministic checks or independent human verification for answer keys.
-
-### 3.2 Paired and blinded comparisons
-
-- Run Gemini HIGH and each FreeModel candidate on identical inputs, prompt version, context and response contract.
-- Randomize presentation order and anonymize model/provider identity for evaluators.
-- Repeat questions where output variance matters; retain each run.
-- Use deterministic validation for exact math, numeric answers, MCQ correctness, schema and other checkable facts.
-- Use independent evaluators for explanation quality, relevance, completeness and teaching usefulness. Gemini may be one evaluator, but cannot be the sole or decisive judge of Gemini-versus-FreeModel.
-- Preserve judge identity, rubric version, disagreement and adjudication metadata. Do not describe model grading as human grading.
-- Verify factual GS claims against authoritative sources where relevant; do not reward confident unsupported prose.
-
-### 3.3 Photo / vision qualification
-
-Text and image capabilities are separate. Presence in a text model catalogue does not prove vision support.
-
-Build a rights-cleared, annotated image set covering printed questions, photographed pages, diagrams, charts, geometry figures, equations, handwritten working and realistically imperfect photos. Evaluate extraction, diagram interpretation, answer correctness and explanation quality separately.
-
-Verify account-specific vision capability, MIME types, image count, image/request limits, streaming and structured-output compatibility. Unknown capability fails closed. If unsupported or over provider limits, use the existing Vertex vision path. A text-only pass does not qualify a vision route.
-
-### 3.4 Prompt parity
-
-Use the current production prompt builder and response contract for core provider comparisons. Do not improve one side's prompt only. Prompt changes are separate versioned experiments: compare both baseline and candidate under the same new prompt and retain the old prompt as control.
-
-Preserve SSC scope, language behavior, answer completeness, quiz/study-plan semantics, grounding, BRVIN/Fatman boundaries, AnswerPacket parsing and sanitization.
-
-## 4. Latency and live reliability requirements
-
-### 4.1 Metrics
-
-Capture queue wait, context assembly, image download/normalization, provider request duration, first token (if available), **time to first useful answer content**, time to complete a schema-valid sanitized AnswerPacket, Telegram delivery time, timeout/retry/fallback/cancellation, and p50/p90/p95 with sample counts.
-
-Stratify by text/photo, subject, difficulty, answer length, Fatman/BRVIN mode, model, prompt version, retry/fallback and warm/cold state. Use matched workloads.
-
-### 4.2 Latency qualification
-
-A more intelligent candidate that makes students wait materially longer is not automatically eligible. The qualified FreeModel configuration must not regress against measured production Gemini HIGH for both first useful answer and complete validated answer. Compare p50 and p95 independently; a good median cannot hide a poor tail. Insufficient data is INCONCLUSIVE. Do not infer performance from a single run.
-
-Document the numerical tolerance and confidence method from the measured production baseline and its noise before final qualification. Do not relax the owner's no-regression requirement without explicit approval.
-
-### 4.3 Fast fallback
-
-- Preserve Telegram admission, Queue, Durable Object dedupe/lease, context, answer persistence, AnswerPacket validation and delivery.
-- Use one primary FreeModel candidate on the normal path.
-- Never serially probe five models before responding.
-- On immediate provider rejection, unsupported capability, connection failure or clear pre-output failure, move promptly to the already configured Gemini HIGH fallback.
-- Do not sleep through long retries before fallback. Derive timeouts from measured provider distributions and the end-to-end answer budget.
-- Detect in-stream errors after HTTP 200, malformed/truncated output and idle streams.
-- Never splice two model responses. If partial content is already user-visible, use deliberate recovery UX rather than silently replacing/concatenating content.
-- Conditional hedging may start one backup only after a measured slow threshold and only before useful content is delivered. Bound it by concurrency and spend. It is not the default for every request.
-- Validate the complete AnswerPacket before marking success.
-
-### 4.4 No synchronous availability discovery
-
-**Never call the FreeModel catalogue, provider health endpoint or an AI routing agent during a student request to determine which model is active.**
-
-Serving eligibility and health are separate states:
-
-- DISCOVERED: listed by the authenticated owner account.
-- CAPABILITY_VERIFIED: tested for text/vision, streaming, structured output, context and input constraints.
-- QUALIFIED: passes subject and applicable modality gates.
-- HEALTHY / DEGRADED / OPEN_CIRCUIT: short-lived operational health from bounded observations.
-- SERVING: eligible under the currently published routing policy.
-
-Being listed or newly activated does not automatically make a model SERVING.
-
-Use a last-known-good routing snapshot and warm in-memory Worker cache. Refresh it in background work. A cold isolate must use a safe embedded/default route or Gemini while refresh occurs asynchronously; do not block the first student response on a catalogue call. Any unavoidable shared-state lookup must be measured and kept out of the hot path wherever possible.
-
-Select the registry transport only after inspecting existing Cloudflare capabilities and measuring impact. Do not assume D1, KV, Durable Objects or a new binding is already available, free or latency-neutral. Avoid production D1 reads/writes on every request, given its previously observed high daily-read utilization.
-
-### 4.5 Future model availability
-
-Owner-reported provider update on 2026-11-28: Fable-family models and Claude Sonnet 5.5 were not yet enabled for the owner's FreeModel account and may become available later. This is an owner-reported statement, not a verified catalogue result.
-
-Discover actual IDs from the authenticated account. Do not hardcode assumed IDs, assume marketing availability equals account entitlement, or fail a workflow because an expected model is missing. New models enter DISCOVERED, then undergo capability and benchmark qualification. They cannot become SERVING until all gates pass.
-
-Start with daily low-cost catalogue discovery plus manual triggers. Increase frequency only with evidence about provider update cadence and runner cost. Discovery stays outside the student request path.
-
-## 5. Autopilot and resource architecture
-
-### 5.1 Separate laboratory from production
-
-Use a scheduled/manual GitHub Actions runner (or another isolated runner only if repo inspection proves it necessary) for bulk discovery, inference, judging and Engineer analysis. Do not create an always-on server just to run experiments.
-
-Bulk testing must not use the production Cloudflare Worker request quota, production Queue/DO capacity or production D1 for execution/history. Reuse dedicated Arena staging resources only after verifying their current isolation and capacity. Prefer workflow artifacts or an isolated experiment store. Never write the whole benchmark history to production D1.
-
-Only a small versioned, qualified routing snapshot may be published to production through a controlled mechanism. Choose the transport after inspection and measurement. Do not assume new Cloudflare resources, bindings, plan upgrades or paid services.
-
-### 5.2 Autonomous components
-
-1. **Discoverer:** reads the real account catalogue without logging the key.
-2. **Capability verifier:** tests actual text/vision, streaming, structured output, context and input limits.
-3. **Experiment planner:** chooses bounded candidate/configuration experiments using versioned benchmark coverage and remaining budget.
-4. **Arena executor:** runs paired Gemini HIGH and FreeModel tests with bounded concurrency, request/token/time/cost limits.
-5. **Evaluator:** deterministic checks, source/reference checks and blind independent rubrics.
-6. **Engineer:** diagnoses failures and proposes next experiments; it is not the sole judge and cannot approve itself.
-7. **Qualification controller:** applies SIE-CORE-001, latency, reliability and hidden-set gates.
-8. **Registry publisher:** publishes only fully qualified, owner-approved configurations and preserves a rollback snapshot.
-9. **Report writer:** emits scores, confidence, latency, cost, failures, configuration hashes and next actions.
-
-### 5.3 Budget and concurrency
-
-- Scheduled discovery is low-cost and does not invoke generative models.
-- Full tournaments are manually triggered or explicitly scheduled under a configured budget.
-- Bound candidate count, questions, repeats, concurrency, tokens, wall time, retries and maximum spend.
-- Stop starting tests when a ceiling is reached. Record BUDGET_EXHAUSTED as a partial run, not as model failure.
-- Respect account-level provider limits. Multiple keys in one account must not be assumed to create independent quota.
-- Start with conservative concurrency and pause experiments when production needs provider capacity or cost/error thresholds are reached.
-- Use curated, rights-cleared, sanitized benchmarks, never private live student content.
-
-### 5.4 Reproducibility
-
-Record run ID/time/trigger, candidate IDs and capability snapshot, Gemini baseline configuration, prompt/schema versions, benchmark set versions and coverage, configuration hash, runner/evaluator/rubric versions, per-question outcomes, safe errors, latency, tokens, cost/usage, subject deltas, uncertainty, qualification status, Engineer diagnosis and proposed experiments.
-
-Retain raw provider output only where justified by data policy and access control. Prefer redacted samples and aggregate evidence. Never store keys, private student conversations or unnecessary personal data in logs/artifacts.
-
-## 6. Engineer autonomy and promotion
-
-First experiments should be bounded configuration candidates: model ID, subject routing, timeout, streaming settings, supported response format, safe fallback and separately versioned prompt variants.
-
-The Engineer may propose code patches only in isolated branches/worktrees after the benchmark loop is reliable. Each patch requires tests and benchmark comparison against the previous champion and Gemini HIGH. It cannot mark its own result qualified or approve production.
-
-Promotion states: EXPERIMENTAL → QUALIFICATION_PENDING → QUALIFIED → STAGING → OWNER_APPROVAL_REQUIRED → SERVING. Failed/superseded candidates are REJECTED/RETIRED but remain in history.
-
-No silent production model change or autonomous production deployment. Rollback restores the previous last-known-good configuration immediately.
-
-Never modify production secrets, IAM, provider, prompts, quotas, D1, Queue, DO, bindings, traffic or deployment without separate explicit authorization. Keep benchmark/Engineer routes authenticated and staging-only. CI pass, staging deployment and Arena score are not production acceptance.
-
-## 7. Build sequence — useful MVP first
-
-Do not spend days manually auditing every model before building automation. Inspect only the source/infrastructure needed, then implement a vertical slice.
-
-### Phase 0 — current-state verification
-
-Check current main, AGENTS.md, open PRs/issues, Arena deployment, production Gemini HIGH path, account-specific FreeModel catalogue access, staging isolation and existing workflow secrets/configuration. Verify secret existence by name only; never reveal values.
-
-### Phase 1 — Autopilot MVP
-
-Build a manually triggerable, bounded workflow that:
-
-1. Discovers the current FreeModel catalogue.
-2. Normalizes actual candidate metadata and capability states.
-3. Selects a small bounded set without hardcoding unavailable models.
-4. Runs a small paired smoke benchmark against Gemini 3.8 Flash HIGH using production prompt/AnswerPacket parity.
-5. Covers all four subjects; marks text and photo tests separately.
-6. Applies deterministic checks and blind evaluation where existing infrastructure supports it.
-7. Produces subject scores, overall score, p50/p90/p95 where meaningful, first-useful and completed-answer latency, errors/fallback, tokens, cost, sample counts and PASS/FAIL/INCONCLUSIVE qualification.
-8. Generates an Engineer diagnosis and next-experiment proposal.
-9. Emits a downloadable report/artifact and concise workflow summary.
-10. Enforces hard limits and updates the spec, continuation prompt, README and change log in the same PR.
-
-The smoke suite proves the pipeline runs; it does **not** certify parity. Small samples, missing photo references or insufficient gold data must remain INCONCLUSIVE.
-
-### Phase 2 — defensible parity qualification
-
-Expand trusted stratified and hidden benchmarks; add repeated trials, confidence intervals, evaluator disagreement/adjudication, photo examinations and full p50/p90/p95 measurement. Qualify a single FreeModel model or FreeModel-only ensemble only after every gate passes.
-
-### Phase 3 — low-latency staging integration
-
-Add the versioned routing snapshot and cached selector inside the existing generation stage. Preserve the Telegram pipeline. Test fast Gemini fallback, stream errors, conditional hedging and text/photo routing on isolated staging. Measure routing overhead and end-to-end latency.
-
-### Phase 4 — autonomous engineering loop
-
-Allow the Engineer to propose isolated configuration/code candidates, run CI and benchmark regressions, retain winners and prepare staging PRs. Keep production promotion owner-controlled.
-
-### Definition of Done for the first build session
-
-Phase 1 is complete only when the owner can trigger the workflow and it completes discovery → bounded comparison → evaluation → Engineer report → downloadable evidence, or fails closed with a precise blocker. If missing permissions/credentials/trusted data prevent a live provider run, finish all safe implementation and dry-run validation and name the blocker. Do not claim parity or a qualified champion without evidence.
-
-## 8. Required tests and evidence
-
-- Missing/unavailable model, malformed catalogue metadata, expired credential and provider rate-limit handling.
-- Actual account allowlist; absent Fable/Sonnet IDs are skipped without failure.
-- Unknown/unsupported capability blocks vision routing.
-- Text/photo routing selects only compatible, qualified candidates.
-- No catalogue, provider-health or AI-router request in the student hot path.
-- Warm/cold isolate uses a safe last-known-good snapshot and does not wait for discovery.
-- Immediate provider error, HTTP 200 in-stream error, idle stream, malformed JSON, incomplete AnswerPacket and timeout fall back safely.
-- No response splicing or false completion after partial output.
-- Bounded concurrency, spend, request count, timeouts, cancellation and pause behavior.
-- Four subject gates are independent; aggregate scores cannot hide a failed subject.
-- Insufficient evidence, coverage or judge agreement is INCONCLUSIVE.
-- Gemini fallback is separate from FreeModel candidate scoring.
-- Production Worker/Queue/DO/D1 are not used for bulk experimentation or result storage.
-- Existing Telegram, AnswerPacket, image and delivery regression tests remain green.
-- Production-scope classifier confirms docs/MVP staging-only changes do not trigger production deployment.
-
-Record exact branch/PR/commit, CI/workflow IDs, staging version and observed result. A dry-run is not a real model benchmark; a login smoke is not feature acceptance.
-
-## 9. Documentation lifecycle — mandatory on every SIE change
-
-For every SIE implementation, experiment, qualification, registry or routing PR:
-
-1. Update this spec's status, decisions, acceptance ledger and dated change log.
-2. Update [SSC_INTELLIGENCE_ENGINE_CONTINUATION_PROMPT.md](SSC_INTELLIGENCE_ENGINE_CONTINUATION_PROMPT.md) with exact branch/PR/commit, completed work, CI/test/deploy evidence, blockers and one next task.
-3. Update [docs/README.md](README.md) when canonical links or status change.
-4. Update AI_PIPELINE.md, TELEGRAM_BOT_ARCHITECTURE.md, TEST_PLAN.md, OPERATIONS_RUNBOOK.md, SECURITY_MODEL.md and Arena docs when their source-of-truth behavior changes.
-5. Keep the original plan-only audit clearly historical; do not leave an old prompt appearing to be current.
-6. Distinguish proposed, implemented, tested, deployed and owner-accepted states.
-7. Keep secrets and private/student data out of commits, documents and workflow logs.
-
-Every SIE PR must include a documentation checklist. A behavior-changing SIE PR is not ready to merge while its spec and continuation handoff are stale.
-
-## 10. Current starting checkpoint — re-verify before implementation
-
-- **Documentation PR #422** is open on branch `docs/sie-autopilot-parity-build`, based on current `main`; its current purpose is documentation only. Always read the live PR/branch head before starting; do not rely on a commit SHA frozen inside this document. No SIE runtime code, workflow, secret, Cloudflare resource or deployment is included.
-- Earlier plan-only PR #419 was closed as superseded (not merged) after a comment pointing to PR #422. Do not resume its diverged branch.
-- The existing Standard SSC Model Arena is the foundation; do not build a parallel competition framework without proving reuse is not viable.
-- The main docs last record Arena Engineer v2 and bounded staging Auto-Router/telemetry on dedicated Arena Worker v18 with a dedicated staging D1. Repeated representative benchmarks and authenticated Engineer report acceptance were still pending in the 2026-11-22 handoff. Re-verify main and live staging.
-- The last dated production snapshot identified Gemini 3.8 Flash HIGH as the baseline. Re-verify current live settings and actual generation code.
-- Owner reported on 2026-11-28 that Fable-family models and Sonnet 5.5 were not yet enabled in their FreeModel account. Confirm privately against the real API catalogue.
-- This specification does not approve production runtime changes or production cutover.
-
-## 11. Change log
-
-- **2026-11-28:** Established SIE Autopilot as the canonical direction. Added mandatory Gemini 3.8 Flash HIGH parity across Quant, GS, English and Reasoning; zero-margin independent qualification; vision qualification; latency parity; background-only discovery; isolated GitHub Actions lab; production protection; phased MVP; and mandatory spec/handoff updates on every SIE change.
-- **2026-11-28:** Documentation PR #422 opened from current main. PR #419 was closed as superseded and not merged. PR #422 contains documentation only; implementation has not started.
+| 0 — Verify | Repository and live state | Current source/config/PR/resource map, secrets names only, no mutations. |
+| 1 — Staging foundation | Arena staging | Staging KV, D1 migration, durable Workflow, 4-hour Cron dispatcher, idempotency, budget controls, admin status API. |
+| 2 — Discovery | Staging | Actual catalogue reconciliation, model lifecycle, capability checks, identity quarantine, seven-day retest. |
+| 3 — Smoke | Staging | Four-question 4/4 gauntlet, vision smoke, active-champion retest every cycle, persisted evidence and budget tests. |
+| 4 — Full qualification | Staging | Stratified four-subject/hidden benchmark, deterministic validators, independent judging, confidence/latency/usage gates. |
+| 5 — Registry and router | Staging | D1 canonical registry, versioned KV snapshot, FreeModel-only staging Auto route and circuit/fallback simulation. |
+| 6 — Arena UX/Engineer | Staging | Existing Arena transformed into Autopilot control plane; champion cards, history, diagnostics and Engineer. |
+| 7 — Staging soak | Staging | Repeated scheduled cycles, failover/circuit recovery tests, no unexplained registry corruption, measured latency and spend. |
+| 8 — Production plan | Docs/PR only | Exact production cutover plan reviewed by owner. |
+| 9 — Production implementation | Code/CI only | Queue consumer wired to shared FreeModel-only router; no production deployment. |
+| 10 — Production acceptance/cutover | Production, owner-gated | All P2 gates passed; owner approves exact deploy; FreeModel-only runtime verified. |
+
+Cline should deliver useful vertical slices. Do not spend all the available session on dashboard styling or a speculative architecture review. However, never skip a safety, quality, test or production gate to claim a milestone.
+
+## 12. Test strategy
+
+At minimum, tests must cover:
+
+### Discovery / catalogue / lifecycle
+- New, changed, removed, malformed and duplicated model IDs.
+- Actual account catalogue unavailable, 401/403, 402, 429 and 5xx.
+- Model response identity match/mismatch.
+- Seven-day weak-model cooldown and automatic re-probe after expiry.
+- Quarantine is not bypassed by ordinary Cron.
+- Active champions retested each four-hour cycle.
+- Budget exhaustion does not mark an untested model as failed.
+- Stable batching prevents candidate starvation.
+- Concurrent Cron/manual runs cannot double-spend or publish out of order.
+
+### Evaluation
+- Four smoke questions and deterministic exact answer validators.
+- 4/4 advances to full qualification only; never directly to production.
+- All four subject gates independently enforced.
+- No aggregate average hides a weak subject.
+- Hidden holdouts are inaccessible to the Engineer/candidate-generation step.
+- Model judge is not sole decisive evaluator.
+- INCONCLUSIVE for missing evidence, low sample size, invalid fixture or judge disagreement.
+- Separate vision capability/smoke/full qualification.
+- Latency p50/p95 and sample count checks.
+- Same prompt/schema/context/payload for paired comparison.
+
+### Registry / KV / routing
+- Complete snapshot publication and rollback to previous valid snapshot.
+- Stale, missing, wrong-environment, malformed and out-of-order snapshot rejection.
+- D1 commit failure prevents KV publication.
+- KV publication failure preserves previous snapshot.
+- Cold isolate, warm isolate, KV propagation delay and KV outage.
+- Only fully qualified compatible healthy candidates can route.
+- Model-level circuit vs gateway-level circuit separation.
+- Three consecutive gateway failures trip 30-second cooldown; success resets; expiry/recovery works.
+- No synchronous model catalogue call in the request path.
+- No Gemini runtime fallback in production path.
+
+### Adapter / production behavior
+- Streaming, cancellation, idle stream, in-stream error, truncated JSON and malformed AnswerPacket.
+- Returned model ID mismatch.
+- Optional reasoning_effort 400 and safe retry without field.
+- Image MIME, image count, size and request limit enforcement.
+- Next qualified FreeModel candidate chosen only before useful response content is exposed.
+- No response splicing.
+- All-FreeModel-failed path enters bounded Queue recovery and a controlled student-safe terminal state.
+- No raw provider errors reach Telegram.
+
+### Telegram invariants
+- Existing admission, burst/daily quota, per-chat order, dedupe, claim/lease, leaseVersion fencing and stale recovery.
+- Packet persistence before delivery.
+- Retry reuses an existing valid packet.
+- Profile failure cannot block valid answer delivery.
+- Final delivery is idempotent.
+- Terminal failure does not leave a job stuck or create duplicate user messages.
+- Photo/Fatman behavior and BRVIN citations/provenance remain correct.
+
+Required repository gates include npm run check, npm test and npm run test:node, plus applicable Worker dry-runs, migration checks, production-scope classifiers and staging-only deployment validation. Run relevant focused tests first and the full suite before milestone claims.
+
+## 13. Security, privacy, budget and operational guardrails
+
+- Never print, commit, copy into docs or log FreeModel/GCP/Cloudflare secrets.
+- Verify secret names/existence only; never read secret values.
+- Never put real student chats, private images, full student profiles, retrieved private passages or production exports into benchmark fixtures.
+- Benchmark fixtures must be synthetic, rights-cleared, redacted or owner-authorized for this purpose.
+- Do not expose API key, bearer token, provider request headers or full raw upstream error body in Admin UI.
+- Do not store unnecessary raw candidate prompts/answers; apply access control, size limits and retention. Keep enough redacted evidence to reproduce qualification.
+- Store exact estimated cost basis; distinguish estimates from provider billing truth.
+- The reported 62M monthly token allowance is not assumed to be verified. Confirm actual account limit privately and configure hard workflow budgets below it.
+- Stop test scheduling when budgets are exhausted. Record reason and remaining work.
+- Keep staging and production resources separate.
+- Do not add broad Worker/D1/KV/Workflow resource use without inspecting the current account plan and quotas. The staging Worker and D1 are separate resources but may share account-level quotas.
+- A four-hour Cron must be pausable and bounded; no self-triggering infinite retry loop.
+- Ensure logs contain request/cycle IDs and safe classifications, not raw private content.
+
+## 14. Mandatory documentation and handoff lifecycle
+
+Documentation is part of the deliverable. Cline must update the spec, both prompts and affected architecture/runbook docs **in the same PR/change** after every meaningful SIE event:
+
+- implementation milestone completed;
+- code commit or PR opened/updated;
+- CI/test result or benchmark success/failure;
+- schema migration created/applied;
+- staging deployment or deployment recovery;
+- scheduled Autopilot cycle behavior materially changed;
+- new model discovered, qualified, rejected, demoted, quarantined or promoted;
+- registry publication or rollback;
+- staging soak/acceptance outcome;
+- production implementation, pre-cutover acceptance, deployment, cutover or incident;
+- any architecture decision or blocker that changes the next action.
+
+At each checkpoint:
+1. Update this specification's status matrix, decisions, evidence, blockers and dated change log.
+2. Refresh the Cline implementation handoff with exact branch, PR, latest commit, completed tasks, tests, deployments, evidence, unresolved blockers, and one next task.
+3. Refresh the ChatGPT discussion continuation prompt with the same factual state plus the exact decision(s) that need discussion.
+4. Update docs/README.md so both prompt links remain discoverable.
+5. Update docs/AI_PIPELINE.md, docs/TELEGRAM_BOT_ARCHITECTURE.md, docs/TEST_PLAN.md, docs/OPERATIONS_RUNBOOK.md, docs/SECURITY_MODEL.md, Arena docs and release docs whenever implemented behavior changes.
+6. Distinguish proposed, implemented, tested, CI-passed, staging-deployed, staging-accepted, production-deployed and owner-accepted. Never claim one state from another.
+7. Include the current GitHub URL to the Cline prompt and ChatGPT prompt in every Cline checkpoint/final response. The links must open the branch's current files, not stale local copies.
+8. Do not let a new PR be considered ready while its canonical spec or either handoff prompt is stale.
+
+### Required checkpoint output from Cline
+
+Every milestone/deploy/success report must contain:
+- What changed and why.
+- Exact files changed.
+- Branch, PR and commit link.
+- CI workflow/run links and exact pass/fail outcome.
+- Staging Worker version/deployment link if a deployment occurred.
+- Actual benchmark/discovery cycle ID and evidence link if a run occurred.
+- What is implemented vs tested vs deployed vs owner-accepted.
+- Any resource/secret configuration the owner must do.
+- Risks, known gaps and rollback status.
+- The one next task.
+- **Current prompt links:** Cline handoff and ChatGPT discussion prompt.
+
+Do not ask the owner to search the repository for the prompt. Always provide the direct GitHub file link.
+
+## 15. Current status and dated decision log
+
+### Status matrix — 2026-11-28
+
+| Item | State |
+|---|---|
+| Existing Model Arena | Implemented on main; staging deployment and authenticated feature acceptance must be re-verified. |
+| Existing FreeModel adapter | Implemented on main; does not yet meet the complete SIE router/streaming/vision qualification requirement. |
+| SIE architecture docs | Initial documentation PR #422 open; this update extends the target to explicit FreeModel-only production replacement. |
+| Staging KV / Workflow / Cron | Not implemented. |
+| SIE D1 registry migration | Not implemented. |
+| Four-hour discovery | Not implemented. |
+| 4-question smoke / weekly retest lifecycle | Not implemented as the SIE Autopilot cycle. |
+| Full Gemini HIGH parity and vision qualification | Not implemented. |
+| KV snapshot / shared router / gateway breaker | Not implemented. |
+| Arena Autopilot UI | Not implemented. |
+| Production FreeModel-only Queue integration | Not implemented; current production student generation still uses Gemini. |
+| Production cutover | Not approved or deployed. |
+
+### Decisions
+- 2026-11-28: SIE Autopilot is the evolution/replacement of the existing Standard SSC Model Arena experience, not a parallel laboratory.
+- 2026-11-28: Staging discovery/qualification uses a four-hour Cloudflare Cron that starts durable Workflow work; heavy inference is not run inline inside scheduled().
+- 2026-11-28: Staging D1 is canonical qualification history; separate staging and production KV namespaces publish compact serving snapshots.
+- 2026-11-28: Four-question 4/4 smoke is a shortlist gate only; full zero-margin Gemini HIGH parity is mandatory for production.
+- 2026-11-28: Production student answer generation will be FreeModel-only after owner-approved cutover. There will be no Gemini fallback. All-FreeModel failure uses bounded Queue recovery and a controlled student-safe failure response.
+- 2026-11-28: Gemini remains a staging benchmark reference only; do not remove unrelated Google Cloud, BRVIN/OCR or Owner Intelligence dependencies.
+- 2026-11-28: Production implementation/cutover is a separate owner-gated phase after staging qualification and soak.
+
+### Change log
+- **2026-11-28:** Replaced the prior ambiguous “Gemini emergency runtime fallback” requirement with the explicit FreeModel-only production target and no-Gemini-fallback rule. Added distinct staging/production resource and deployment design, D1/KV division, four-hour Cron/Workflow lifecycle, identity quarantine, seven-day retest, smoke-vs-full-qualification distinction, gateway/model circuit separation, Queue terminal failure behavior, Silent Authority guardrails, production cutover gates and mandatory dual-prompt documentation updates.
+- **2026-11-28:** This documentation update is on PR #422's documentation branch only. No code, Cloudflare resource, secret, deployment, production configuration or runtime behavior has changed.
