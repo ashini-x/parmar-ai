@@ -1,0 +1,44 @@
+name: Arena staging authorization preflight
+on:
+  push:
+    branches: [main]
+    paths: [docs/arena-staging-preflight-request.md]
+permissions: {}
+jobs:
+  preflight:
+    name: Verify dedicated Arena D1 edit access without changing rows
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: arena-staging
+    steps:
+      - name: Verify authenticated database identity and write authorization
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python3 - <<'PYTHON'
+          import hashlib, json, os, urllib.request
+          account = os.environ['CF_ACCOUNT']
+          if hashlib.sha256(account.encode()).hexdigest() != '005286daa0773188998b6c42483d1af84f50e58c3b43532def07aa39f38f1c03':
+              raise SystemExit('Invalid account setting')
+          db = '30df9bf6-e852-4f15-8fd7-43bd96cb1cdf'
+          base = f'https://api.cloudflare.com/client/v4/accounts/{account}/d1/database/{db}'
+          def call(path='', body=None):
+              req = urllib.request.Request(base + path, data=json.dumps(body).encode() if body else None,
+                  headers={'Authorization': 'Bearer ' + os.environ['CF_TOKEN'], 'Content-Type': 'application/json'})
+              try:
+                  with urllib.request.urlopen(req, timeout=20) as res:
+                      result = json.load(res)
+              except Exception:
+                  raise SystemExit('Arena D1 authorization or network check failed') from None
+              if result.get('success') is not True:
+                  raise SystemExit('Arena D1 API rejected request')
+              return result['result']
+          info = call()
+          if (info.get('uuid'), info.get('name')) != (db, 'parmar-ai-arena-staging'):
+              raise SystemExit('Unexpected database identity')
+          result = call('/query', {'sql': 'UPDATE d1_migrations SET name=name WHERE 0'})
+          if len(result) != 1 or result[0].get('success') is not True or result[0]['meta']['changes'] != 0:
+              raise SystemExit('No-op D1 write check failed')
+          print('Authenticated dedicated Arena D1 identity and edit access; zero rows changed.')
+          PYTHON
