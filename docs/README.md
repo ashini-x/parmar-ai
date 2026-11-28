@@ -193,3 +193,7 @@ Read-only GitHub evidence: main reported `protected:false`; production environme
 ## Current publication checkpoint (supersedes earlier prerequisites)
 
 Branch previews are authorized; new rulesets or Environment approvals are not prerequisites for staging. Bootstrap `a4a6de35147f860eafab68751542365923373b94` preserves the existing main-push release path and secret names. Scope, main ref, event type and SHA must match. The dedicated Arena D1 migration is no longer skippable by commit message. All 21 local release-policy tests passed. GitHub rejected both authenticated push attempts with HTTP 403. No bootstrap PR, CI, deployment, model calls or spend. Restore session write access for contents, workflow updates and PR creation in this repository, then publish the policy-only branch first. Verify persistent Arena behavior separately after the implementation merge.
+
+## Publication update
+
+The Codespaces Git publishing blocker is resolved. Policy-only [PR #423](https://github.com/ashini-x/parmar-ai/pull/423) uses head `fabc425`; its npm configuration matches CI lockfile resolution. No production or persistent Arena deployment. S1 cycle admission and recovery are local-tested; Workflow dispatch, budget reservation and runtime acceptance remain open.

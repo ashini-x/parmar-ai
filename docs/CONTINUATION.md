@@ -1,5 +1,5 @@
-# SIE publication handoff
+# SIE handoff
 
-Local policy bootstrap a4a6de3: 21 release-scope tests passed. Branch previews authorized; no new rules or environments required. GitHub rejected pushes (403); neither PR nor staging deployment exists. Cycle recovery remains intact.
+Git publication verified with Codespaces GH_TOKEN. Bootstrap PR #423 at fabc425; branch previews are not persistent Arena. S1 cycle claim and terminal-state recovery implemented. No live SIE migration, inference or production changes.
 
-- [ ] Restore repository write access in this session and publish policy-only bootstrap. Validate CI, then update implementation PR and verify persistent Arena after merge.
+- [ ] Wire admission to durable staging dispatch and reserve capped budgets before inference. Keep implementation review separate from the policy bootstrap.

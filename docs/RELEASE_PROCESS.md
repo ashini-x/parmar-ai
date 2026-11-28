@@ -99,3 +99,6 @@ Read-only GitHub evidence: main reported `protected:false`; production environme
 ## Current publication checkpoint (supersedes earlier prerequisites)
 
 Branch previews are authorized; new rulesets or Environment approvals are not prerequisites for staging. Bootstrap `a4a6de35147f860eafab68751542365923373b94` preserves the existing main-push release path and secret names. Scope, main ref, event type and SHA must match. The dedicated Arena D1 migration is no longer skippable by commit message. All 21 local release-policy tests passed. GitHub rejected both authenticated push attempts with HTTP 403. No bootstrap PR, CI, deployment, model calls or spend. Restore session write access for contents, workflow updates and PR creation in this repository, then publish the policy-only branch first. Verify persistent Arena behavior separately after the implementation merge.
+## Arena and production release scope
+
+Branch previews are allowed and are not staging acceptance. Actions selects a target from the full change range using base-revision ownership. Main pushes with the reviewed Arena target deploy only the dedicated Arena configuration; shared runtime modules remain production-owned. Unknown paths need separate registration. Policy-only installation deploys nothing through Actions. A separate Git-connected Cloudflare main build is not governed by Actions.

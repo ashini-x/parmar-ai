@@ -46,7 +46,7 @@ jobs:
             [[ -s "$RUNNER_TEMP/bootstrap.paths" ]]
             while IFS= read -r -d '' path; do
               case "$path" in
-                .github/workflows/release-scope.yml|.github/workflows/release-validation.yml|.github/workflows/m14-staging-deploy.yml|.github/workflows/arena-staging-deploy.yml|scripts/release-scope.mjs|scripts/release-path-owners.json|test/release-scope.node.test.mjs|package-lock.json) ;;
+                .github/workflows/release-scope.yml|.github/workflows/release-validation.yml|.github/workflows/m14-staging-deploy.yml|.github/workflows/arena-staging-deploy.yml|scripts/release-scope.mjs|scripts/release-path-owners.json|test/release-scope.node.test.mjs|package-lock.json|.npmrc) ;;
                 docs/INDEX.md|docs/CONTINUATION.md|docs/README.md|docs/RELEASE_PROCESS.md|docs/OPERATIONS_RUNBOOK.md|docs/TEST_PLAN.md|docs/DOCUMENTATION_POLICY.md|docs/SSC_INTELLIGENCE_ENGINE_AUTOPILOT_SPEC.md|docs/SSC_INTELLIGENCE_ENGINE_CLINE_HANDOFF.md|docs/SSC_INTELLIGENCE_ENGINE_CONTINUATION_PROMPT.md|docs/SSC_INTELLIGENCE_ENGINE_PLAN_AUDIT.md) ;;
                 *) exit 1 ;;
               esac
