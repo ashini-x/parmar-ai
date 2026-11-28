@@ -6,11 +6,25 @@ export async function claimCycle(db: D1Database, source: "cron" | "manual", key:
     throw new Error("Invalid cycle claim");
   }
   const cycleId = `${source}-${key}`;
-  const [, insert] = await db.batch([
-    db.prepare("UPDATE sie_cycles SET state='expired' WHERE state='active' AND deadline<=?").bind(now),
-    db.prepare(`INSERT INTO sie_cycles(cycle_id, source, started_at, deadline, state)
+  const insert = await db.prepare(`INSERT INTO sie_cycles(cycle_id, source, started_at, deadline, state)
       SELECT ?, ?, ?, ?, 'active' FROM sie_control WHERE id=1 AND paused=0
-      ON CONFLICT DO NOTHING`).bind(cycleId, source, now, now + 15 * 60_000),
-  ]);
+      ON CONFLICT DO NOTHING`).bind(cycleId, source, now, now + 15 * 60_000).run();
   return { cycleId, acquired: insert.meta.changes === 1 };
+}
+
+/** Called by the dispatcher with the dedicated Workflow binding, never a client status.
+ * A deadline schedules inspection; it is not evidence of termination. Cycle IDs
+ * are immutable: retries continue the same instance; never restart a retired ID.
+ */
+export async function reconcileOverdueCycle(db: D1Database, workflows: Pick<Workflow, "get">, now: number) {
+  const active = await db.prepare("SELECT cycle_id FROM sie_cycles WHERE state='active' AND deadline<=?")
+    .bind(now).first<{cycle_id: string}>();
+  if (!active) return false;
+  const instance = await workflows.get(active.cycle_id);
+  if (instance.id !== active.cycle_id) throw new Error("Cycle instance mismatch");
+  const { status } = await instance.status();
+  if (status !== "complete" && status !== "errored" && status !== "terminated") return false;
+  const result = await db.prepare("UPDATE sie_cycles SET state=? WHERE cycle_id=? AND state='active' AND deadline<=?")
+    .bind(status === "complete" ? "completed" : "failed", active.cycle_id, now).run();
+  return result.meta.changes === 1;
 }
