@@ -47,6 +47,14 @@ The generic Telegram runtime should be copied independently from Parmar's SSC/Fa
 
 **Arena Engineer and Auto-Router checkpoint (2026-11-22):** PR #418 merged at `1269e3bcbc4c9b4ed422a110747900c3ddfbce71`; staging deploy run `44965979224` deployed Worker v18 (`9faabc81-f914-4294-aac1-9507c296199e`) at 100% and admin login smoke passed. Release validation `44965979217` passed and production deployment was skipped. The 15-second/8-second bounded Auto policy and per-attempt/Vertex timings are staging-only. Repeated benchmark and authenticated Engineer v2 report acceptance remain pending; no measured model improvement is claimed.
 
+## SSC Intelligence Engine — SIE Autopilot
+
+**Canonical specification:** [SSC_INTELLIGENCE_ENGINE_AUTOPILOT_SPEC.md](SSC_INTELLIGENCE_ENGINE_AUTOPILOT_SPEC.md). **New-chat build handoff:** [SSC_INTELLIGENCE_ENGINE_CONTINUATION_PROMPT.md](SSC_INTELLIGENCE_ENGINE_CONTINUATION_PROMPT.md). This workstream builds an autonomous, bounded-cost model discovery and benchmark laboratory on top of the existing Standard SSC Model Arena. Its mandatory SIE-CORE-001 gate requires a FreeModel-powered candidate to match or exceed Gemini 3.8 Flash HIGH overall and independently in Quant, GS, English and Reasoning; no aggregate score may hide a weak subject. It also requires no regression in first-useful-answer and complete-answer latency, separate text/vision qualification, background-only model discovery, a cached serving registry and owner-controlled production promotion.
+
+The Autopilot laboratory is isolated from the live Telegram request path and bulk production Cloudflare resources. The first build deliverable is a manually triggerable, budget-bounded end-to-end workflow that emits evidence and an Engineer report; a smoke run is not parity certification. See the specification for status, evidence and mandatory documentation updates on every SIE PR.
+
+**Historical planning record:** [SSC_INTELLIGENCE_ENGINE_PLAN_AUDIT.md](SSC_INTELLIGENCE_ENGINE_PLAN_AUDIT.md). Its original plan-only prompt is superseded by the current continuation prompt above.
+
 ## BRVIN — current source of truth
 
 **For every new BRVIN chat, start with [BRVIN_2_MASTER_PLAN.md](BRVIN_2_MASTER_PLAN.md).** It is the current continuation handoff, not an archive or aspirational plan. It points to the only active product-scope, architecture, contract and operator references.
