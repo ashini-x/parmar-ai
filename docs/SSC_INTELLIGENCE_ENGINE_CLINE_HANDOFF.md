@@ -335,3 +335,9 @@ Branch previews are authorized; new rulesets or Environment approvals are not pr
 ## Publication update
 
 The Codespaces Git publishing blocker is resolved. Policy-only [PR #423](https://github.com/ashini-x/parmar-ai/pull/423) uses head `fabc425`; its npm configuration matches CI lockfile resolution. No production or persistent Arena deployment. S1 cycle admission and recovery are local-tested; Workflow dispatch, budget reservation and runtime acceptance remain open.
+
+## S1 reservation ledger — implemented and tested, not deployed
+
+[Implementation commit](https://github.com/ashini-x/parmar-ai/commit/b43806fea8e410d5d9e2ee1cc2458950dc7dd519) on [PR #424](https://github.com/ashini-x/parmar-ai/pull/424); [policy #423](https://github.com/ashini-x/parmar-ai/pull/423) at `818160e` passed [release validation](https://github.com/ashini-x/parmar-ai/actions/runs/46117350258). Staging migration 0003 pins approved limits when a cycle is admitted. A single conditional D1 insert checks active state, pause, deadline, request/model counts, concurrency and worst-case tokens/micro-USD per cycle and model. Replay cannot authorize another call; releasing a slot does not refund its budget. No policy is seeded. This ledger is not yet connected to a provider. Never reserve estimated average usage in place of a verified worst-case bound.
+
+Tests: tsc passed, Worker 589/589, Node 70/70, scope 21/21, staging dry-run passed. Disposable local Wrangler D1 applied 0001–0003: paused=1, approved policies=0. Persistent Arena D1 read-only ledger has 0001 only. No workflow run, snapshot, qualification or inference; spend $0. Production build trigger lookup returned 401, so Actions classification alone does not establish main-push isolation. No merge or persistent deployment. Next: wire reservation to the durable staging dispatcher with a trusted price ceiling, provider timeout and persisted attempt result.
