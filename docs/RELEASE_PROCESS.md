@@ -85,3 +85,7 @@ Confirm:
 ## 10. Emergency changes
 
 Security and outage fixes may prioritize stabilization first, but they still require a formal change record and documentation review before the next normal release.
+
+## Arena and production release scope
+
+Branch previews are allowed and are not staging acceptance. Actions selects a target from the full change range using base-revision ownership. Main pushes with the reviewed Arena target deploy only the dedicated Arena configuration; shared runtime modules remain production-owned. Unknown paths need separate registration. Policy-only installation deploys nothing through Actions. A separate Git-connected Cloudflare main build is not governed by Actions.

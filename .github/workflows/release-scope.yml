@@ -1,0 +1,63 @@
+name: Release scope decision
+on:
+  workflow_call:
+    outputs:
+      target:
+        description: Validated release target
+        value: ${{ jobs.classify.outputs.target }}
+      sha:
+        description: Classified candidate commit
+        value: ${{ jobs.classify.outputs.sha }}
+permissions:
+  contents: read
+jobs:
+  classify:
+    runs-on: ubuntu-latest
+    outputs:
+      target: ${{ steps.scope.outputs.target }}
+      sha: ${{ steps.scope.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: scope
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.event_name == 'pull_request' && format('refs/heads/{0}', github.base_ref) || github.ref }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          ARTIFACT: ${{ github.sha }}
+          FORCED: ${{ github.event.forced }}
+        run: |
+          set -euo pipefail
+          [[ "$EVENT" == push || "$EVENT" == pull_request ]]
+          [[ "$REF" == refs/heads/main && "$BASE" =~ ^[0-9a-f]{40}$ && "$HEAD" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$FORCED" != true && "$(git rev-parse HEAD)" == "$ARTIFACT" ]]
+          # A base without the trusted classifier can validate but can NEVER authorize deployment.
+          # Independent owner protection is mandatory during first installation and for workflow changes.
+          policy="$RUNNER_TEMP/release-policy"
+          mkdir "$policy"
+          if ! git cat-file -e "$BASE:scripts/release-scope.mjs"; then
+            [[ "$BASE" == 8a98a33a58019ad61f1ad1f9650a98d15684618b || "$BASE" == ceb5c6696d96323d9afd74363073c20fd3284379 ]]
+            git merge-base --is-ancestor "$BASE" "$HEAD"
+            git diff --no-renames --name-only -z "$BASE" "$HEAD" -- > "$RUNNER_TEMP/bootstrap.paths"
+            [[ -s "$RUNNER_TEMP/bootstrap.paths" ]]
+            while IFS= read -r -d '' path; do
+              case "$path" in
+                .github/workflows/release-scope.yml|.github/workflows/release-validation.yml|.github/workflows/m14-staging-deploy.yml|.github/workflows/arena-staging-deploy.yml|scripts/release-scope.mjs|scripts/release-path-owners.json|test/release-scope.node.test.mjs|package-lock.json|.npmrc) ;;
+                docs/INDEX.md|docs/CONTINUATION.md|docs/README.md|docs/RELEASE_PROCESS.md|docs/OPERATIONS_RUNBOOK.md|docs/TEST_PLAN.md|docs/DOCUMENTATION_POLICY.md|docs/SSC_INTELLIGENCE_ENGINE_AUTOPILOT_SPEC.md|docs/SSC_INTELLIGENCE_ENGINE_CLINE_HANDOFF.md|docs/SSC_INTELLIGENCE_ENGINE_CONTINUATION_PROMPT.md|docs/SSC_INTELLIGENCE_ENGINE_PLAN_AUDIT.md) ;;
+                *) exit 1 ;;
+              esac
+            done < "$RUNNER_TEMP/bootstrap.paths"
+            # Candidate code is used for tests only, never for a bootstrap release decision.
+            echo 'target=policy' >> "$GITHUB_OUTPUT"
+            echo "sha=$HEAD" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          for f in release-scope.mjs release-path-owners.json; do git show "$BASE:scripts/$f" > "$policy/$f"; done
+          result="$(node "$policy/release-scope.mjs")"
+          [[ "$result" =~ ^target=(validation|policy|m14|arena|web|production|production-web)$'\n'sha=([0-9a-f]{40})$ ]]
+          [[ "${BASH_REMATCH[2]}" == "$HEAD" ]]
+          printf '%s\n' "$result" >> "$GITHUB_OUTPUT"

@@ -7,23 +7,6 @@ on:
   push:
     branches:
       - main
-    # Documentation-only and workflow-policy updates must not redeploy
-    # the existing production Workers. PRs still run full validation.
-    paths:
-      - "src/**"
-      - "packages/**"
-      - "scripts/**"
-      - "web/**"
-      - ".github/workflows/release-validation.yml"
-      - "wrangler.web.jsonc"
-      - "test/**"
-      - "wrangler*.jsonc"
-      - "package.json"
-      - "tsconfig.json"
-      - "test/tsconfig.json"
-      - "vitest*.config.ts"
-      - "admin-script.js"
-      - "migrations*.sql"
   workflow_dispatch:
 
 permissions:
@@ -41,10 +24,13 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v6
         with:
           node-version: 22
-      - run: npm install --no-audit --no-fund --legacy-peer-deps
+      - run: npm ci --no-audit --no-fund --legacy-peer-deps
+      - run: node --test test/release-scope.node.test.mjs
       - run: npm run check
       - run: npm test
       - run: npm run test:node
@@ -71,8 +57,9 @@ jobs:
 
   cloudflare-preflight:
     name: Verify Cloudflare credentials (no deployment)
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     needs: validate
+    environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -136,7 +123,7 @@ jobs:
 
   production-acceptance:
     name: Verify live production without deploying
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     needs: cloudflare-preflight
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -166,115 +153,30 @@ jobs:
           path: dist/production-release-manifest.json
           if-no-files-found: error
 
+  release-scope:
+    if: github.event_name != 'workflow_dispatch'
+    uses: ./.github/workflows/release-scope.yml
+  # Preserve the historical check names for branch protection.
   production-scope:
     name: Determine whether production runtime changed
-    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request'
+    needs: release-scope
     runs-on: ubuntu-latest
-    outputs:
-      deploy: ${{ steps.scope.outputs.deploy }}
     steps:
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-      - name: Classify the pushed file set
-        id: scope
-        shell: bash
+      - run: echo "Decision is $TARGET"
         env:
-          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          set -euo pipefail
-          base_sha="$BASE_SHA"
-          if [[ -z "$base_sha" || "$base_sha" =~ ^0+$ ]]; then
-            base_sha="$(git rev-parse "$GITHUB_SHA^")"
-          fi
-          commit_subject="$(git log -1 --format=%s "$GITHUB_SHA")"
-          staging_only_commit=false
-          if [[ "$commit_subject" == "[staging-only] "* ]]; then
-            staging_only_commit=true
-          fi
-
-          deploy=false
-          while IFS= read -r path; do
-            if [[ "$staging_only_commit" == "true" ]]; then
-              # A staging-only squash release is exempt from production deployment
-              # only when every changed path belongs to this reviewed Arena change.
-              # Any additional/unexpected file restores the normal production gate.
-              case "$path" in
-                .github/workflows/release-validation.yml|.github/workflows/m14-staging-deploy.yml|.github/workflows/arena-staging-deploy.yml|docs/README.md|docs/STANDARD_SSC_MODEL_ARENA_ENGINEER_SPEC.md|docs/STANDARD_SSC_MODEL_ARENA_STAGING_HANDOFF.md|docs/STANDARD_SSC_MODEL_ARENA_CONTINUATION_PROMPT.md|migrations/arena-staging/0001_arena_engineer.sql|src/admin/dashboard.ts|src/ai/arena.ts|src/ai/arena-engineer.ts|src/ai/arena-history.ts|src/ai/arena-persistence.ts|src/ai/freemodel.ts|src/ai/gemini.ts|src/config/env.ts|src/index.ts|test/ai-arena-prompt.test.ts|test/ai-freemodel.test.ts|test/arena-engineer-eligibility.test.ts|test/arena-engineer-output.test.ts|test/arena-engineer-stale-recovery.test.ts|test/arena-engineer-ui.node.test.ts|test/arena-staging-route-guard.test.ts|vitest.config.ts|vitest.node.config.ts|wrangler.arena-staging.jsonc)
-                  ;;
-                *)
-                  deploy=true
-                  break
-                  ;;
-              esac
-              continue
-            fi
-
-            case "$path" in
-              # M14/M15 staging evaluator paths and unit-test-only files that do not
-              # change a production-selected Worker bundle. The Qdrant provider adapter
-              # is query-only and is selected only by the M15 staging override; the
-              # production provider selector remains Cloudflare AI Search.
-              # src/index.ts is deliberately not excluded for ordinary releases:
-              # Telegram and admin runtime changes continue through production validation.
-              docs/*|web/*|wrangler.web.jsonc|.github/workflows/release-validation.yml|package.json|scripts/render-web-legal-dates.mjs|src/brvin/m14-staging-worker.ts|src/brvin/m15-shadow-benchmark.ts|src/brvin/m15-benchmark-staging.ts|src/brvin/m15-v2-multisource.ts|src/brvin/m15-v2-staging.ts|src/brvin/service-core.ts|src/brvin/retrieval.ts|src/brvin/provider-contract.ts|src/brvin/m14-physics-evaluation.ts|src/brvin/qdrant-hybrid-pilot.ts|src/brvin/vertex-embedding.ts|src/config/env.ts|scripts/verify-m14-staging-config.mjs|test/gemini-low-latency.test.ts|test/brvin-m14-staging-worker.test.ts|test/brvin-m15-v2-staging.test.ts|test/brvin-qdrant-provider-contract.test.ts|test/brvin-qdrant-hybrid-pilot.test.ts|test/brvin-v2-service.test.ts|test/brvin-m15-owner-waived-ai-passage-assessment.test.ts|test/fixtures/brvin-m15-owner-waived-ai-passage-assessment.json|test/brvin-m15-shadow-benchmark.test.ts|test/brvin-m15-benchmark-staging.test.ts|test/brvin-m15-v2-multisource.test.ts|wrangler.m14-staging.jsonc|.github/workflows/m14-staging-deploy.yml)
-                ;;
-              *)
-                deploy=true
-                break
-                ;;
-            esac
-          done < <(git diff --name-only "$base_sha" "$GITHUB_SHA")
-          echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
-          if [[ "$deploy" == "true" ]]; then
-            echo "Production runtime files changed; normal production deploy remains enabled."
-          elif [[ "$staging_only_commit" == "true" ]]; then
-            echo "Reviewed [staging-only] Arena commit with an allowlisted file set; production deployment is intentionally skipped."
-          else
-            echo "Staging/docs-only change set; skip production deploy while keeping full validation."
-          fi
-
+          TARGET: ${{ needs.release-scope.outputs.target }}
   web-scope:
     name: Determine whether the standalone BRɅIN website changed
-    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request'
+    needs: release-scope
     runs-on: ubuntu-latest
-    outputs:
-      deploy: ${{ steps.scope.outputs.deploy }}
     steps:
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-      - name: Classify the website file set
-        id: scope
-        shell: bash
+      - run: echo "Decision is $TARGET"
         env:
-          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          set -euo pipefail
-          base_sha="$BASE_SHA"
-          if [[ -z "$base_sha" || "$base_sha" =~ ^0+$ ]]; then
-            base_sha="$(git rev-parse "$GITHUB_SHA^")"
-          fi
-          deploy=false
-          while IFS= read -r path; do
-            case "$path" in
-              web/*|wrangler.web.jsonc|package.json)
-                deploy=true
-                break
-                ;;
-            esac
-          done < <(git diff --name-only "$base_sha" "$GITHUB_SHA")
-          echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
-          if [[ "$deploy" == "true" ]]; then
-            echo "Standalone website files changed; website deployment is enabled."
-          else
-            echo "No standalone website files changed; brvin-web deployment is skipped."
-          fi
-
+          TARGET: ${{ needs.release-scope.outputs.target }}
   deploy-web:
     name: Deploy isolated brvin-web Worker
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.web-scope.outputs.deploy == 'true'
-    needs: [validate, web-scope]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.release-scope.outputs.sha == github.sha && (needs.release-scope.outputs.target == 'web' || needs.release-scope.outputs.target == 'production-web')
+    needs: [validate, release-scope, web-scope]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:
@@ -287,7 +189,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 22
-      - run: npm install --no-audit --no-fund --legacy-peer-deps
+      - run: npm ci --no-audit --no-fund --legacy-peer-deps
       - name: Verify isolated website deployment credentials
         shell: bash
         env:
@@ -450,8 +352,8 @@ jobs:
 
   deploy-production:
     name: Deploy and smoke-test production
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.production-scope.outputs.deploy == 'true'
-    needs: [validate, production-scope]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.release-scope.outputs.sha == github.sha && (needs.release-scope.outputs.target == 'production' || needs.release-scope.outputs.target == 'production-web')
+    needs: [validate, release-scope, production-scope]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     environment:
@@ -462,7 +364,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 22
-      - run: npm install --no-audit --no-fund --legacy-peer-deps
+      - run: npm ci --no-audit --no-fund --legacy-peer-deps
 
       - name: Capture both active Worker versions for rollback
         id: previous
