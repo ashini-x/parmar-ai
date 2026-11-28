@@ -51,7 +51,7 @@ The generic Telegram runtime should be copied independently from Parmar's SSC/Fa
 
 **Canonical specification:** [SSC_INTELLIGENCE_ENGINE_AUTOPILOT_SPEC.md](SSC_INTELLIGENCE_ENGINE_AUTOPILOT_SPEC.md). It defines the four-hour staging discovery/qualification system, D1 canonical registry, KV serving snapshots, existing Arena replacement, shared router, and the staged-to-production migration.
 
-**Cline implementation handoff:** [SSC_INTELLIGENCE_ENGINE_CLINE_HANDOFF.md](SSC_INTELLIGENCE_ENGINE_CLINE_HANDOFF.md). This is the copy/paste coding-agent takeover prompt. It requires FreeModel API 6.2 Astra in both Cline Plan and Act Mode, staging-first execution, explicit production gates, and updated prompt links after every milestone/deploy/success.
+**Cline implementation handoff:** [SSC_INTELLIGENCE_ENGINE_CLINE_HANDOFF.md](SSC_INTELLIGENCE_ENGINE_CLINE_HANDOFF.md). This is the copy/paste coding-agent takeover prompt. It assumes the owner has already configured FreeModel API 6.2 Astra with Medium effort in both Cline Plan and Act Mode; no model setup or re-verification is required. It defines staging-first execution, explicit production gates, and prompt-link updates after every milestone/deploy/success.
 
 **ChatGPT discussion handoff:** [SSC_INTELLIGENCE_ENGINE_CONTINUATION_PROMPT.md](SSC_INTELLIGENCE_ENGINE_CONTINUATION_PROMPT.md). Start a new ChatGPT conversation with this prompt to review Cline's plans/reports, discuss architecture and token/spend trade-offs, and independently verify evidence before costly steps.
 
