@@ -3,6 +3,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     include: [
+      "test/sie-cycles.node.test.mjs",
       "test/admin-access-ui.test.ts",
       "test/admin-student-conversations.test.ts",
       "test/native-quiz-contract.node.test.ts",
