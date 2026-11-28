@@ -3,7 +3,7 @@
 **Canonical specification:** docs/SSC_INTELLIGENCE_ENGINE_AUTOPILOT_SPEC.md  
 **Current handoff:** this file. It must be refreshed after every SIE implementation PR.
 
-**Current checkpoint (2026-11-28):** documentation PR [#422](https://github.com/ashini-x/parmar-ai/pull/422) is open from branch `docs/sie-autopilot-parity-build`, based on current `main`; current documented head was `4e8c15fc3d87ec28b8b80ffbd38c1bc6efb48c19` before this checkpoint-sync commit. PR #422 is documentation-only; no SIE code or runtime integration has been implemented yet. Older plan-only PR #419 was closed as superseded (not merged). The next task is Phase 0 verification followed by the Phase 1 Autopilot MVP.
+**Current checkpoint (2026-11-28):** documentation PR [#422](https://github.com/ashini-x/parmar-ai/pull/422) is open from branch `docs/sie-autopilot-parity-build`, based on current `main`; read the live PR/branch head from GitHub before starting; this prompt intentionally avoids pinning a stale SHA. PR #422 is documentation-only; no SIE code or runtime integration has been implemented yet. Older plan-only PR #419 was closed as superseded (not merged). The next task is Phase 0 verification followed by the Phase 1 Autopilot MVP.
 
 ---
 
