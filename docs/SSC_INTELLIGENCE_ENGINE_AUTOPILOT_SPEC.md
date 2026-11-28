@@ -295,6 +295,8 @@ Every SIE PR must include a documentation checklist. A behavior-changing SIE PR 
 
 ## 10. Current starting checkpoint — re-verify before implementation
 
+- **Documentation PR #422** is open on branch `docs/sie-autopilot-parity-build`, based on current `main`; its current purpose is documentation only. The latest docs commit at this checkpoint is `4e8c15fc3d87ec28b8b80ffbd38c1bc6efb48c19`. No SIE runtime code, workflow, secret, Cloudflare resource or deployment is included.
+- Earlier plan-only PR #419 was closed as superseded (not merged) after a comment pointing to PR #422. Do not resume its diverged branch.
 - The existing Standard SSC Model Arena is the foundation; do not build a parallel competition framework without proving reuse is not viable.
 - The main docs last record Arena Engineer v2 and bounded staging Auto-Router/telemetry on dedicated Arena Worker v18 with a dedicated staging D1. Repeated representative benchmarks and authenticated Engineer report acceptance were still pending in the 2026-11-22 handoff. Re-verify main and live staging.
 - Earlier SIE plan-only PR #419 is still open on an older branch that has diverged from current main. This updated documentation work is based on current main and supersedes that old handoff.
@@ -305,3 +307,4 @@ Every SIE PR must include a documentation checklist. A behavior-changing SIE PR 
 ## 11. Change log
 
 - **2026-11-28:** Established SIE Autopilot as the canonical direction. Added mandatory Gemini 3.8 Flash HIGH parity across Quant, GS, English and Reasoning; zero-margin independent qualification; vision qualification; latency parity; background-only discovery; isolated GitHub Actions lab; production protection; phased MVP; and mandatory spec/handoff updates on every SIE change.
+- **2026-11-28:** Documentation PR #422 opened from current main. PR #419 was closed as superseded and not merged. PR #422 contains documentation only; implementation has not started.
