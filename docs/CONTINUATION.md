@@ -1,7 +1,5 @@
 # SIE handoff
 
-Local branch `sie/autopilot-implementation`: canonical docs and tested staging cycle admission. Nothing deployed.
+Cycle admission now requires confirmed terminal Workflow status for overdue recovery. Local release policy and separate policy-only bootstrap prepared. No push or deployment.
 
-- [ ] Verify production Workers Builds excludes the implementation branch before pushing. Then wire the staging Workflow dispatcher.
-
-See [implementation evidence](SSC_INTELLIGENCE_ENGINE_CLINE_HANDOFF.md#sie-implementation-checkpoint--2026-11-28-utc).
+- [ ] Verify production Git-build isolation and protected GitHub main/environment credentials; see [runbook](OPERATIONS_RUNBOOK.md#sie-release-bootstrap-owner-prerequisites). Then validate bootstrap separately and wire durable dispatch.

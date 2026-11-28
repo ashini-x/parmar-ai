@@ -95,3 +95,10 @@ If the browser closes during transfer, select the same PDF again so the fingerpr
 Do not give administrators GCP credentials or direct bucket access. Do not mark a source ready manually or bypass its retrieval verification. The BRVIN console and APIs require the existing admin session; mutating API requests enforce same-origin CSRF checks. The shared D1 registry is migrated idempotently when analytics schema initialization runs.
 
 The legacy `/admin/fatman` importer and `/admin/fatman/monitor` remain for the original reviewed Fatman PDF. They do not become the generic BRVIN ingestion surface.
+
+## SIE release bootstrap: owner prerequisites
+
+1. Workers & Pages → parmar-ai → Settings → Build → Branch control. Confirm the production branch, disable Enable Preview Builds, save, and verify the setting persists. Before merging, disconnect or otherwise verify that the production Git trigger cannot upload/deploy on main independently of the protected Actions release. Do not test by pushing. Preserve the running deployment.
+2. GitHub Settings → Rules → Rulesets: protect main, require independently reviewed PRs and checks for release policy changes, disallow direct/force pushes and uncontrolled bypass. Settings → Environments → production: require independent reviewers, prevent self-review, restrict deployments to main.
+3. Scope production deployment and verification credentials to production, and staging credentials to their own environments. Remove generic production-capable secrets from repository/organization access. Verify without exporting secret values. If independent authorization or credential isolation is unavailable, keep deployments disabled.
+4. Only after confirmation, validate the policy-only PR; no deployment job may run. Recheck production version/traffic and stage the implementation separately.

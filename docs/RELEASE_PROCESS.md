@@ -85,3 +85,13 @@ Confirm:
 ## 10. Emergency changes
 
 Security and outage fixes may prioritize stabilization first, but they still require a formal change record and documentation review before the next normal release.
+
+## Release isolation and cycle recovery — 2026-11-28 (local only)
+
+The 15-minute deadline is now an inspection threshold, not eviction. `4c71995` retains a slot through running, queued, waiting, paused, rollback and unknown states, including a status outage. Recovery requires a terminal status from the exact Workflow instance and an update conditional on the same active cycle ID. Never restart a retired Workflow ID. The dispatcher and funded inference steps are not yet connected.
+
+`d07cf2c` integrates the separately prepared, base-revision release classifier. Install the policy-only local branch `sie/release-policy-bootstrap` (`49398cea8c0f986c1c6507b13d7eb216642ad966`) separately before integrating implementation. Unknown/mixed ownership fails closed. Shared production sources are not staging exemptions. The bootstrap-to-implementation tree diff classified as `arena`; this is a local result, not a GitHub deployment decision. After bootstrap lands, merge the accepted main revision into the implementation branch without dropping work and validate the real PR range.
+
+Checks: TypeScript passed, Worker tests 589/589, Node suite 67/67, release scope tests 19/19, staging dry-run passed. No push, CI, infrastructure provisioning, live migration, deployment, inference or spend. S1 remains incomplete. PR #422 remains independent.
+
+Read-only GitHub evidence: main reported `protected:false`; production environment reported `protection_rules:[]` and `deployment_branch_policy:null`. Cloudflare trigger list returned 401. Do not publish until owner confirms branch isolation. Before merge ensure production Git integration cannot deploy main outside Actions, and verify main protection, environment approvals and credential isolation (see Operations Runbook).
