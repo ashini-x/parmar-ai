@@ -1,6 +1,6 @@
 # SIE handoff — paused staging foundation (28 November 2026)
 
-[Implementation handoff](https://github.com/ashini-x/parmar-ai/blob/main/docs/SSC_INTELLIGENCE_ENGINE_CLINE_HANDOFF.md) · [Review handoff](https://github.com/ashini-x/parmar-ai/blob/main/docs/SSC_INTELLIGENCE_ENGINE_CONTINUATION_PROMPT.md)
+[Documentation PR #432](https://github.com/ashini-x/parmar-ai/pull/432) · [Implementation handoff](https://github.com/ashini-x/parmar-ai/blob/main/docs/SSC_INTELLIGENCE_ENGINE_CLINE_HANDOFF.md) · [Review handoff](https://github.com/ashini-x/parmar-ai/blob/main/docs/SSC_INTELLIGENCE_ENGINE_CONTINUATION_PROMPT.md)
 
 [PR #427](https://github.com/ashini-x/parmar-ai/pull/427) pinned the Arena preflight account; [#428](https://github.com/ashini-x/parmar-ai/pull/428) requested the [zero-row D1 preflight](https://github.com/ashini-x/parmar-ai/actions/runs/46123105776). [#429](https://github.com/ashini-x/parmar-ai/pull/429) restored the isolated release with empty Cron. [Deployment 46123746331](https://github.com/ashini-x/parmar-ai/actions/runs/46123746331) deployed `1f4af83b-dbc7-47d6-98d0-b1c431f7edd1` to [Arena staging](https://parmar-ai-arena-staging.thenewtongs.workers.dev/admin/login).
 

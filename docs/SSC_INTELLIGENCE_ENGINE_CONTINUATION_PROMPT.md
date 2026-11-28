@@ -84,6 +84,10 @@ Every Cline checkpoint response must include direct links to both current prompt
 
 Begin in Act Mode. Ordinary implementation, CI, merges and isolated staging deployment are authorized. After staging acceptance and soak, prepare and test the production integration. Only activation of the live student route requires final owner approval.
 
+## Historical — initial documentation baseline
+
+PR #422 defined the architecture before the Arena foundation was deployed. Its S0 planning and setup instructions are superseded by the current receipt above.
+
 ## Historical — SIE implementation checkpoint — 2026-11-28 UTC
 
 Local only: `sie/autopilot-implementation` from `8a98a33`. Canonical handoffs synced from unchanged PR #422 (`ceb5c66`) at `03db928`; cycle admission implemented at `f0c1eeb`. The Arena-only 0002 migration starts paused; transactionally claimed cycles have stable IDs, one active slot and a 15-minute deadline. It is not yet dispatched by a Workflow. No remote migration, registry, Cron, PR, benchmark or production change. Inference: zero calls/tokens/spend.
