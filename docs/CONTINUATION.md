@@ -9,3 +9,6 @@
 [#431](https://github.com/ashini-x/parmar-ai/pull/431) bounded preflight runtime. CLI write access restored; [manual dispatch](https://github.com/ashini-x/parmar-ai/actions/runs/46125995422) passed preflight with zero rows changed and deployment skipped. No new deployment, model calls, qualification, registry or production change in this documentation checkpoint.
 
 - [ ] S1: dispatch the exact durable Workflow instance from authenticated, CSRF-protected staging controls; persist stable attempt IDs and outcomes. Test crash/retry, pause and budget denial with no-cost providers. Keep Cron empty.
+
+Branch `sie/exact-instance-dispatch` adds the isolated D1-to-Workflow dispatch primitive and mock lost-response/replay coverage; no binding or provider is enabled. Fresh staging read: recorded Worker version at 100%, no schedules; D1 paused, three migrations, zero policies, cycles, cycle budgets and reservations.
+- [ ] Wire the dedicated staging-only Workflow class and binding to this primitive through authenticated CSRF-protected manual controls; persist mock attempt outcomes before enabling inference.
