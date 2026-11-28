@@ -299,7 +299,6 @@ Every SIE PR must include a documentation checklist. A behavior-changing SIE PR 
 - Earlier plan-only PR #419 was closed as superseded (not merged) after a comment pointing to PR #422. Do not resume its diverged branch.
 - The existing Standard SSC Model Arena is the foundation; do not build a parallel competition framework without proving reuse is not viable.
 - The main docs last record Arena Engineer v2 and bounded staging Auto-Router/telemetry on dedicated Arena Worker v18 with a dedicated staging D1. Repeated representative benchmarks and authenticated Engineer report acceptance were still pending in the 2026-11-22 handoff. Re-verify main and live staging.
-- Earlier SIE plan-only PR #419 is still open on an older branch that has diverged from current main. This updated documentation work is based on current main and supersedes that old handoff.
 - The last dated production snapshot identified Gemini 3.8 Flash HIGH as the baseline. Re-verify current live settings and actual generation code.
 - Owner reported on 2026-11-28 that Fable-family models and Sonnet 5.5 were not yet enabled in their FreeModel account. Confirm privately against the real API catalogue.
 - This specification does not approve production runtime changes or production cutover.
