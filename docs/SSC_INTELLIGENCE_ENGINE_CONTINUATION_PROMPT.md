@@ -93,3 +93,11 @@ At the start of this new ChatGPT conversation, re-read the live PR #422 and the 
 - Staging KV, SIE Workflow, four-hour Cron, D1 registry, smoke tests, full parity engine, shared SIE router and SIE Autopilot UI are not implemented yet.
 - Production FreeModel-only cutover is not implemented or approved.
 - The next action for Cline is S0 current-state verification, then a concise Plan Mode plan for S1 staging foundation. Do not start an unbounded benchmark in Plan Mode.
+
+## SIE implementation checkpoint — 2026-11-28 UTC
+
+Local only: `sie/autopilot-implementation` from `8a98a33`. Canonical handoffs synced from unchanged PR #422 (`ceb5c66`) at `03db928`; cycle admission implemented at `f0c1eeb`. The Arena-only 0002 migration starts paused; transactionally claimed cycles have stable IDs, one active slot and a 15-minute deadline. It is not yet dispatched by a Workflow. No remote migration, registry, Cron, PR, benchmark or production change. Inference: zero calls/tokens/spend.
+
+Read-only evidence: persistent Arena login HTTP 200; staging Worker `ce187391-2011-4768-9f57-b6e3c1fbf050` at 100%, no Cron, DB bound to dedicated staging database with only `0001_arena_engineer.sql` in the ledger. FreeModel key binding present by name. Production has a separate D1, JOB_DEDUPE and QUESTION_QUEUE; student generation calls generateGeminiAnswer, not the isolated Arena handlers. Exact staging database target matches the deployment guard.
+
+Local gates: check passed; Worker suite 589/589; Node suite 67/67; Wrangler staging dry-run passed. No branch CI or live acceptance. On main the release classifier treats new SIE source paths as production changes. The Cloudflare Git integration built PR #422 against the production Worker preview system; trigger settings read returned 401. Do not push until production Worker build exclusion is verified. Do not merge on the current classifier. Next: verify build isolation, then wire the durable dispatcher, budget reservations and authenticated controls; keep inference disabled until spend is bounded.
