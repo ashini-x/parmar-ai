@@ -25,6 +25,7 @@ jobs:
     name: Verify dedicated Arena D1 edit access without changing rows
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 3
     environment: arena-staging
     steps:
       - name: Verify authenticated database identity and write authorization
