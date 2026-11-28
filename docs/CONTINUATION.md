@@ -1,5 +1,5 @@
-# Arena recovery
+# Arena foundation
 
-Registering a validation-only sentinel and a separate preflight workflow. Account setting uses environment secret first then variable, checked against the expected account. No deployment or activation.
+The main-only sentinel requests an account, database, and zero-row D1 write check. No migration or deployment is part of the preflight. Production cutover remains unauthorized.
 
-- [ ] Merge the sentinel preflight; verify its actual job before recovering the guarded deployment.
+- [ ] Verify the matching preflight job; recover the foundation via Arena-classified deployment only on success.
