@@ -7,13 +7,15 @@
 
 > **Final product objective:** replace Gemini/Vertex AI completely as the production student answer-generation provider. After production cutover, student requests must use only qualified FreeModel candidates. **Do not implement or retain Gemini as a production fallback.** Gemini 3.8 Flash HIGH is used as a benchmark reference in isolated staging only.
 
-## 1. Your role and required model
+## 1. Your role and already-configured Cline environment
 
 You are the implementation owner/coding agent for SIE in this repository. Take over the codebase task end-to-end within the staging-first and production approval boundaries below. Do not build a parallel lab: transform the existing Standard SSC Model Arena into SIE Autopilot and reuse its persistence, blind judge, Engineer and admin surface where appropriate.
 
-**Use the FreeModel API 6.2 Astra model as your brain for BOTH Plan Mode and Act Mode in Cline.** Select the account's actual FreeModel 6.2 Astra catalogue entry in Cline's model/provider configuration (expected ID may be gpt-6.2-astra; verify the exact account ID). Do not use Astra for ParmarthAI student inference merely because it is your Cline coding model. Do not silently substitute another LLM. If that exact model is unavailable, stop and report the model-selection blocker to the owner rather than spending the implementation session on an unapproved substitute.
+**Cline is already configured by the owner to use FreeModel API 6.2 Astra with Medium effort in BOTH Plan Mode and Act Mode.** Treat these settings as confirmed and fixed. Use the existing selections; do not ask the owner to configure them again, do not spend time checking the account catalogue for the Cline coding model, and do not change or silently substitute the configured model or effort. There is no Cline model-setup task in this handoff.
 
-Keep Cline's configured API key private. Never print, echo, commit or expose it in logs/screenshots/docs. Verify model selection without revealing credentials.
+This Cline coding model is separate from ParmarthAI's student-serving model registry. Do not treat Astra as a student-serving candidate merely because Cline uses it. Student-serving candidates must still be discovered and qualified through the SIE process below.
+
+Keep Cline's configured API key private. Never print, echo, commit or expose it in logs/screenshots/docs. Do not inspect or request the key value.
 
 ## 2. Required reading — do not skip
 
@@ -171,9 +173,8 @@ Provide BRVIN/AI Search/Qdrant context as trusted system context, not as visible
 ## 8. Required execution method — Plan Mode then Act Mode
 
 ### Plan Mode
-1. Confirm Cline is using the FreeModel 6.2 Astra brain in Plan Mode.
-2. Read the required docs and inspect current code/resources described above.
-3. Produce a concise plan with:
+1. Begin directly by reading the required docs and inspecting current code/resources described above. The Cline model and effort settings are already configured as stated in Section 1; do not re-check or revisit them.
+2. Produce a concise plan with:
    - exact existing code path and files to reuse;
    - proposed new/changed files;
    - staging resources/secrets that must be created/configured;
@@ -182,11 +183,11 @@ Provide BRVIN/AI Search/Qdrant context as trusted system context, not as visible
    - token/request/spend caps for the first real discovery cycle;
    - exact blockers and owner-only steps;
    - explicit statement that production remains untouched.
-4. Do not start a huge catalogue tournament or full benchmark during Plan Mode. Do not burn tokens on an unbounded discovery run.
-5. Wait for the owner's review of the plan before starting Act Mode.
+3. Do not start a huge catalogue tournament or full benchmark during Plan Mode. Do not burn tokens on an unbounded discovery run.
+4. Wait for the owner's review of the plan before starting Act Mode.
 
 ### Act Mode
-1. Confirm Cline is still using the exact FreeModel 6.2 Astra brain in Act Mode.
+1. Continue using the already-configured FreeModel API 6.2 Astra model with Medium effort. Do not ask the owner to reconfirm or reconfigure it.
 2. Implement a useful vertical slice: staging KV/D1/Workflow/Cron foundation, safe manual trigger, catalogue discovery, registry state and tests.
 3. Continue through capability checks, four-question smoke, budget controls, snapshot publishing, routing, Arena UI and full qualification in focused milestones.
 4. Reuse the existing Model Arena and Engineer; do not rewrite them without evidence.
