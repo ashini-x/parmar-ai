@@ -1,5 +1,5 @@
-# Release policy bootstrap
+# SIE handoff
 
-PR #423: scope and release validation passed at a4a6de3; production was skipped. Cloudflare preview failed without published diagnostics. npm 10 reproduced a peer-resolution failure with the new lockfile. Repository npm config now matches CI. No persistent deployment.
+Policy #423 and architecture #422 merged. Foundation #424 targets main. Production Git builds upload inactive versions; test only on the dedicated Arena Worker. No inference or funding enabled.
 
-- [ ] Verify remote checks on corrected head before publishing SIE implementation.
+- [ ] Verify Arena deployment and paused budget schema after #424 merge, then connect the durable dispatcher.

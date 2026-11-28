@@ -74,6 +74,10 @@ Status describes the document as a reference, not deployment acceptance.
 | Repository Map | [docs/REPOSITORY_MAP.md](REPOSITORY_MAP.md) | Active | 2026-11-23 |
 | Security Model | [docs/SECURITY_MODEL.md](SECURITY_MODEL.md) | Active | 2026-11-23 |
 | Source Inventory: v2.5.2 | [docs/SOURCE_INVENTORY.md](SOURCE_INVENTORY.md) | Active | 2026-11-23 |
+| SSC Intelligence Engine (SIE) — FreeModel Autopilot and Production Replacement Specification | [docs/SSC_INTELLIGENCE_ENGINE_AUTOPILOT_SPEC.md](SSC_INTELLIGENCE_ENGINE_AUTOPILOT_SPEC.md) | Active | 2026-11-28 |
+| Cline implementation handoff — SIE FreeModel Autopilot and production replacement | [docs/SSC_INTELLIGENCE_ENGINE_CLINE_HANDOFF.md](SSC_INTELLIGENCE_ENGINE_CLINE_HANDOFF.md) | Active | 2026-11-28 |
+| New ChatGPT conversation prompt — SIE architecture discussion and Cline review | [docs/SSC_INTELLIGENCE_ENGINE_CONTINUATION_PROMPT.md](SSC_INTELLIGENCE_ENGINE_CONTINUATION_PROMPT.md) | Active | 2026-11-28 |
+| SSC Intelligence Engine (SIE) — Architecture Discovery and Plan-Only Audit | [docs/SSC_INTELLIGENCE_ENGINE_PLAN_AUDIT.md](SSC_INTELLIGENCE_ENGINE_PLAN_AUDIT.md) | Active | 2026-11-28 |
 | New-chat continuation prompt — Standard SSC Model Arena / Arena Engineer | [docs/STANDARD_SSC_MODEL_ARENA_CONTINUATION_PROMPT.md](STANDARD_SSC_MODEL_ARENA_CONTINUATION_PROMPT.md) | Active | 2026-11-23 |
 | Standard SSC Model Arena — Arena Engineer specification | [docs/STANDARD_SSC_MODEL_ARENA_ENGINEER_SPEC.md](STANDARD_SSC_MODEL_ARENA_ENGINEER_SPEC.md) | Active | 2026-11-23 |
 | Standard SSC Model Arena — Staging Handoff | [docs/STANDARD_SSC_MODEL_ARENA_STAGING_HANDOFF.md](STANDARD_SSC_MODEL_ARENA_STAGING_HANDOFF.md) | Active | 2026-11-23 |

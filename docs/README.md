@@ -171,3 +171,39 @@ The live Owner Memory Hub stores curated project memory and document-mediated Ge
 The repository [`ashini-x/owner-memory-hub`](https://github.com/ashini-x/owner-memory-hub) is verified **Private**. The Owner App's selected-only installation and M4.3 Save/read-back/Conflict acceptance are complete. M4.4 is also accepted: the Owner attached the Owner Gemini Intelligence project from a Scratchpad, verified the pinned repository/branch/commit and active-file provenance, observed Gemini read the attached memory, and confirmed that a separate unattached Scratchpad could not access it. See the [M4.4 acceptance record](OWNER_INTELLIGENCE_M4_4_ACCEPTANCE.md).
 
 **M4.4 production checkpoint (2026-11-19 IST):** Worker PR #361 and Owner Memory Hub PR #1 are merged. Release workflow [44568064917](https://github.com/ashini-x/parmar-ai/actions/runs/44568064917) passed 521 Vitest tests/76 files, 62 Node tests/9 files, TypeScript, three Worker dry runs, paired production deployment, root/BRVIN health and release acceptance. The Owner subsequently passed the authenticated Project Context attach/read and independent Scratchpad-isolation walkthrough; screenshots and precise observations are recorded in [OWNER_INTELLIGENCE_M4_4_ACCEPTANCE.md](OWNER_INTELLIGENCE_M4_4_ACCEPTANCE.md). The release smoke itself remains distinct from the authenticated browser acceptance. M4.4 is closed; M4.5 is next.
+
+## SIE implementation checkpoint — 2026-11-28 UTC
+
+Local only: `sie/autopilot-implementation` from `8a98a33`. Canonical handoffs synced from unchanged PR #422 (`ceb5c66`) at `03db928`; cycle admission implemented at `f0c1eeb`. The Arena-only 0002 migration starts paused; transactionally claimed cycles have stable IDs, one active slot and a 15-minute deadline. It is not yet dispatched by a Workflow. No remote migration, registry, Cron, PR, benchmark or production change. Inference: zero calls/tokens/spend.
+
+Read-only evidence: persistent Arena login HTTP 200; staging Worker `ce187391-2011-4768-9f57-b6e3c1fbf050` at 100%, no Cron, DB bound to dedicated staging database with only `0001_arena_engineer.sql` in the ledger. FreeModel key binding present by name. Production has a separate D1, JOB_DEDUPE and QUESTION_QUEUE; student generation calls generateGeminiAnswer, not the isolated Arena handlers. Exact staging database target matches the deployment guard.
+
+Local gates: check passed; Worker suite 589/589; Node suite 67/67; Wrangler staging dry-run passed. No branch CI or live acceptance. On main the release classifier treats new SIE source paths as production changes. The Cloudflare Git integration built PR #422 against the production Worker preview system; trigger settings read returned 401. Do not push until production Worker build exclusion is verified. Do not merge on the current classifier. Next: verify build isolation, then wire the durable dispatcher, budget reservations and authenticated controls; keep inference disabled until spend is bounded.
+
+## Release isolation and cycle recovery — 2026-11-28 (local only)
+
+The 15-minute deadline is now an inspection threshold, not eviction. `4c71995` retains a slot through running, queued, waiting, paused, rollback and unknown states, including a status outage. Recovery requires a terminal status from the exact Workflow instance and an update conditional on the same active cycle ID. Never restart a retired Workflow ID. The dispatcher and funded inference steps are not yet connected.
+
+`d07cf2c` integrates the separately prepared, base-revision release classifier. Install the policy-only local branch `sie/release-policy-bootstrap` (`49398cea8c0f986c1c6507b13d7eb216642ad966`) separately before integrating implementation. Unknown/mixed ownership fails closed. Shared production sources are not staging exemptions. The bootstrap-to-implementation tree diff classified as `arena`; this is a local result, not a GitHub deployment decision. After bootstrap lands, merge the accepted main revision into the implementation branch without dropping work and validate the real PR range.
+
+Checks: TypeScript passed, Worker tests 589/589, Node suite 67/67, release scope tests 19/19, staging dry-run passed. No push, CI, infrastructure provisioning, live migration, deployment, inference or spend. S1 remains incomplete. PR #422 remains independent.
+
+Read-only GitHub evidence: main reported `protected:false`; production environment reported `protection_rules:[]` and `deployment_branch_policy:null`. Cloudflare trigger list returned 401. Do not publish until owner confirms branch isolation. Before merge ensure production Git integration cannot deploy main outside Actions, and verify main protection, environment approvals and credential isolation (see Operations Runbook).
+
+## Current publication checkpoint (supersedes earlier prerequisites)
+
+Branch previews are authorized; new rulesets or Environment approvals are not prerequisites for staging. Bootstrap `a4a6de35147f860eafab68751542365923373b94` preserves the existing main-push release path and secret names. Scope, main ref, event type and SHA must match. The dedicated Arena D1 migration is no longer skippable by commit message. All 21 local release-policy tests passed. GitHub rejected both authenticated push attempts with HTTP 403. No bootstrap PR, CI, deployment, model calls or spend. Restore session write access for contents, workflow updates and PR creation in this repository, then publish the policy-only branch first. Verify persistent Arena behavior separately after the implementation merge.
+
+## Publication update
+
+The Codespaces Git publishing blocker is resolved. Policy-only [PR #423](https://github.com/ashini-x/parmar-ai/pull/423) uses head `fabc425`; its npm configuration matches CI lockfile resolution. No production or persistent Arena deployment. S1 cycle admission and recovery are local-tested; Workflow dispatch, budget reservation and runtime acceptance remain open.
+
+## S1 reservation ledger — implemented and tested, not deployed
+
+[Implementation commit](https://github.com/ashini-x/parmar-ai/commit/b43806fea8e410d5d9e2ee1cc2458950dc7dd519) on [PR #424](https://github.com/ashini-x/parmar-ai/pull/424); [policy #423](https://github.com/ashini-x/parmar-ai/pull/423) at `818160e` passed [release validation](https://github.com/ashini-x/parmar-ai/actions/runs/46117350258). Staging migration 0003 pins approved limits when a cycle is admitted. A single conditional D1 insert checks active state, pause, deadline, request/model counts, concurrency and worst-case tokens/micro-USD per cycle and model. Replay cannot authorize another call; releasing a slot does not refund its budget. No policy is seeded. This ledger is not yet connected to a provider. Never reserve estimated average usage in place of a verified worst-case bound.
+
+Tests: tsc passed, Worker 589/589, Node 70/70, scope 21/21, staging dry-run passed. Disposable local Wrangler D1 applied 0001–0003: paused=1, approved policies=0. Persistent Arena D1 read-only ledger has 0001 only. No workflow run, snapshot, qualification or inference; spend $0. Production build trigger lookup returned 401, so Actions classification alone does not establish main-push isolation. No merge or persistent deployment. Next: wire reservation to the durable staging dispatcher with a trusted price ceiling, provider timeout and persisted attempt result.
+
+## Arena foundation release — main-targeted CI
+
+PR #423 (release policy) and #422 (canonical baseline) merged in order. The owner verified that the production main build uses `wrangler versions upload` (inactive artifact, not a live deployment); it is not a release blocker. Do not exercise production Version URLs. PR #424 now targets main; its Arena-only migrations leave the scheduler paused with no budget. Verify the dedicated deploy workflow and ledger after merge. No qualification or inference claimed.
