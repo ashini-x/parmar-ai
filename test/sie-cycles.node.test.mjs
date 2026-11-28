@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { it, expect } from 'vitest';
-import { claimCycle, reconcileOverdueCycle } from '../src/arena-staging/sie/cycles';
+import { claimCycle, dispatchCycle, reconcileOverdueCycle } from '../src/arena-staging/sie/cycles';
 
 it('starts paused, serializes claims and never reopens a completed or expired key', async () => {
   const sql = new DatabaseSync(':memory:');
@@ -102,5 +102,31 @@ it('enforces request count, model count, pause, lease state and deadline indepen
     await expect(reserve('bad','n',0)).rejects.toThrow();
     sql.exec("UPDATE sie_cycles SET state='failed'");
     expect(await reserve('later')).toBe(false);
+  } finally {sql.close();}
+});
+
+it('recovers a claimed cycle and ambiguous creation without replacing the instance', async () => {
+  const sql = new DatabaseSync(':memory:');
+  try {
+    sql.exec(readFileSync('migrations/arena-staging/0002_sie_cycles.sql','utf8'));
+    const db = {prepare: q => ({bind: (...args) => ({first: () => sql.prepare(q).get(...args),
+      run: () => ({meta: sql.prepare(q).run(...args)})})})};
+    const ids = new Set();
+    let calls = 0, status = 'unknown';
+    const workflows = { create: async ({id, params}) => {
+      expect(params.cycleId).toBe(id); calls++; ids.add(id); throw Error('lost response or duplicate');
+    }, get: async id => ({id, status: async () => ({status})}) };
+    const dispatch = key => dispatchCycle(db, workflows, 'manual', key, 1);
+    expect((await dispatch('a')).dispatched).toBe(false);
+    sql.exec('UPDATE sie_control SET paused=0');
+    await claimCycle(db,'manual','a',0); // process stopped before Workflow RPC
+    expect((await dispatch('b')).dispatched).toBe(false);
+    await expect(dispatch('a')).rejects.toThrow('unconfirmed');
+    status = 'running';
+    expect((await dispatch('a')).dispatched).toBe(true);
+    expect([...ids]).toEqual(['manual-a']);
+    sql.exec("UPDATE sie_cycles SET state='completed'");
+    expect((await dispatch('a')).dispatched).toBe(false);
+    expect(calls).toBe(2);
   } finally {sql.close();}
 });

@@ -28,3 +28,29 @@ export async function reconcileOverdueCycle(db: D1Database, workflows: Pick<Work
     .bind(status === "complete" ? "completed" : "failed", active.cycle_id, now).run();
   return result.meta.changes === 1;
 }
+
+/** Delivery may be retried after admission commits but before create acknowledges.
+ * The immutable cycle key, not a fresh invocation UUID, is the Workflow identity.
+ * This only dispatches: execution must still check pause/deadline/budget in D1.
+ */
+export async function dispatchCycle(db: D1Database, workflows: Pick<Workflow, "get" | "create">,
+  source: "cron" | "manual", key: string, now: number) {
+  const { cycleId } = await claimCycle(db, source, key, now);
+  const eligible = await db.prepare(`SELECT 1 AS eligible FROM sie_cycles, sie_control
+    WHERE cycle_id=? AND state='active' AND sie_control.id=1 AND paused=0`)
+    .bind(cycleId).first();
+  if (!eligible) return { cycleId, dispatched: false };
+  let instance: WorkflowInstance;
+  try {
+    instance = await workflows.create({ id: cycleId, params: { cycleId } });
+  } catch {
+    // A duplicate ID and a lost create response are indistinguishable. A handle
+    // alone isn't confirmation; require an observable instance, or fail closed.
+    instance = await workflows.get(cycleId);
+    if (instance.id !== cycleId || (await instance.status()).status === "unknown") {
+      throw new Error("Workflow creation unconfirmed");
+    }
+  }
+  if (instance.id !== cycleId) throw new Error("Cycle instance mismatch");
+  return { cycleId, dispatched: true };
+}
