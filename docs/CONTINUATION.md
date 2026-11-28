@@ -1,5 +1,5 @@
-# SIE handoff
+# SIE publication handoff
 
-Cycle admission now requires confirmed terminal Workflow status for overdue recovery. Local release policy and separate policy-only bootstrap prepared. No push or deployment.
+Local policy bootstrap a4a6de3: 21 release-scope tests passed. Branch previews authorized; no new rules or environments required. GitHub rejected pushes (403); neither PR nor staging deployment exists. Cycle recovery remains intact.
 
-- [ ] Verify production Git-build isolation and protected GitHub main/environment credentials; see [runbook](OPERATIONS_RUNBOOK.md#sie-release-bootstrap-owner-prerequisites). Then validate bootstrap separately and wire durable dispatch.
+- [ ] Restore repository write access in this session and publish policy-only bootstrap. Validate CI, then update implementation PR and verify persistent Arena after merge.

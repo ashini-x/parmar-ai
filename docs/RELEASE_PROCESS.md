@@ -95,3 +95,7 @@ The 15-minute deadline is now an inspection threshold, not eviction. `4c71995` r
 Checks: TypeScript passed, Worker tests 589/589, Node suite 67/67, release scope tests 19/19, staging dry-run passed. No push, CI, infrastructure provisioning, live migration, deployment, inference or spend. S1 remains incomplete. PR #422 remains independent.
 
 Read-only GitHub evidence: main reported `protected:false`; production environment reported `protection_rules:[]` and `deployment_branch_policy:null`. Cloudflare trigger list returned 401. Do not publish until owner confirms branch isolation. Before merge ensure production Git integration cannot deploy main outside Actions, and verify main protection, environment approvals and credential isolation (see Operations Runbook).
+
+## Current publication checkpoint (supersedes earlier prerequisites)
+
+Branch previews are authorized; new rulesets or Environment approvals are not prerequisites for staging. Bootstrap `a4a6de35147f860eafab68751542365923373b94` preserves the existing main-push release path and secret names. Scope, main ref, event type and SHA must match. The dedicated Arena D1 migration is no longer skippable by commit message. All 21 local release-policy tests passed. GitHub rejected both authenticated push attempts with HTTP 403. No bootstrap PR, CI, deployment, model calls or spend. Restore session write access for contents, workflow updates and PR creation in this repository, then publish the policy-only branch first. Verify persistent Arena behavior separately after the implementation merge.

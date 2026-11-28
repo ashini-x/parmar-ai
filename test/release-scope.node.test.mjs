@@ -17,7 +17,7 @@ const s1 =
   );
 const rec = (...paths) =>
   Buffer.from(paths.map((p) => `:100644 100644 ab cd M\0${p}\0`).join(""));
-const prod = ["src/index.ts", "wrangler.jsonc", "src/ai/freemodel.ts"];
+const prod = ["src/index.ts", "src/config/env.ts", "src/admin/dashboard.ts", "wrangler.jsonc", "src/ai/freemodel.ts"];
 for (const p of prod)
   test(p + " is production; mixed change blocked", () => {
     assert.equal(classify(rec(p)), "production");
@@ -133,7 +133,17 @@ test("every deploying job depends on explicit scope, matching SHA and main push"
     assert.match(head, /needs: .*release-scope/);
     assert.match(head, /github.event_name == 'push'/);
     assert.match(head, /refs\/heads\/main/);
-    assert.match(head, /github.ref_protected/);
+    const expression = head.match(/^    if: (.+)$/m)[1].replaceAll('needs.release-scope.outputs.', 'scope.');
+    // Evaluate the actual Actions guard, restricted to its small boolean grammar.
+    assert.match(expression, /^(?:github\.(?:event_name|ref|sha)|scope\.(?:sha|target)|[() =]|&&|\|\||'[a-zA-Z0-9/-]+')+$/);
+    const allows = Function('github', 'scope', `return (${expression})`);
+    const event = {event_name:'push',ref:'refs/heads/main',sha:'abc'};
+    for (const target of ['arena','production','m14','web','policy','validation','unknown']) {
+      const scope = {target,sha:event.sha};
+      assert.equal(allows(event, scope), target === tag);
+      assert.equal(allows({...event,event_name:'pull_request'}, scope), false);
+      assert.equal(allows(event, {...scope,sha:'other'}), false);
+    }
     assert.match(head, /outputs.sha == github.sha/);
     assert.ok(head.includes(`outputs.target == '${tag}'`));
     assert.match(head, /environment:/);
