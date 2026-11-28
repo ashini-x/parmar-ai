@@ -3,6 +3,8 @@
 **Canonical specification:** docs/SSC_INTELLIGENCE_ENGINE_AUTOPILOT_SPEC.md  
 **Current handoff:** this file. It must be refreshed after every SIE implementation PR.
 
+**Current checkpoint (2026-11-28):** documentation PR [#422](https://github.com/ashini-x/parmar-ai/pull/422) is open from branch `docs/sie-autopilot-parity-build`, based on current `main`; current documented head was `4e8c15fc3d87ec28b8b80ffbd38c1bc6efb48c19` before this checkpoint-sync commit. PR #422 is documentation-only; no SIE code or runtime integration has been implemented yet. Older plan-only PR #419 was closed as superseded (not merged). The next task is Phase 0 verification followed by the Phase 1 Autopilot MVP.
+
 ---
 
 ## Mission
@@ -35,12 +37,13 @@ Likely starting paths include src/ai/gemini.ts, src/ai/freemodel.ts, Arena handl
 
 ## Work method — no endless audit
 
-1. Start in Plan Mode. Perform focused current-state inspection, not an exhaustive manual review of every model. Produce a concise build sequence, files to change and genuine blockers.
-2. The owner will switch Cline to Act Mode after reviewing the concise plan. Once in Act Mode, continue the approved sequence without repeatedly restarting discovery or requesting confirmation for routine, reversible staging-only work.
-3. Build the smallest real end-to-end vertical slice first. Do not spend the whole session on architecture debate, dashboard polish or theoretical comparisons.
-4. Reuse existing Arena code and workflows. Enforce request, token, concurrency, wall-time and explicit spend ceilings.
-5. If Fable-family or Sonnet 5.5 is absent from the owner's actual account, record it as unavailable and continue with models actually returned by the catalogue. Never hardcode assumed IDs.
-6. If credentials, permissions or trusted benchmark data are missing, finish safe code/tests/dry-runs and report the exact blocker. Never invent a successful run.
+1. Use Cline's configured **Opus 4.8 through the existing FreeModel API connection** as the coding/engineering model, if that model is still available to this account. This is the Cline coding agent, not a required student-facing contestant. Never expose the API key. If it is unavailable, use the strongest coding model already configured and record that fact.
+2. Start in Plan Mode. Perform focused current-state inspection, not an exhaustive manual review of every model. Produce a concise build sequence, files to change and genuine blockers.
+3. The owner will switch Cline to Act Mode after reviewing the concise plan. Once in Act Mode, continue the approved sequence without repeatedly restarting discovery or requesting confirmation for routine, reversible staging-only work.
+4. Build the smallest real end-to-end vertical slice first. Do not spend the whole session on architecture debate, dashboard polish or theoretical comparisons.
+5. Reuse existing Arena code and workflows. Enforce request, token, concurrency, wall-time and explicit spend ceilings.
+6. If Fable-family or Sonnet 5.5 is absent from the owner's actual account, record it as unavailable and continue with models actually returned by the catalogue. Never hardcode assumed IDs.
+7. If credentials, permissions or trusted benchmark data are missing, finish safe code/tests/dry-runs and report the exact blocker. Never invent a successful run.
 
 ## First deliverable — working Autopilot MVP
 
