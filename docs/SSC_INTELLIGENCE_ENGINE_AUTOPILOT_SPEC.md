@@ -719,3 +719,11 @@ Tests: tsc passed, Worker 589/589, Node 70/70, scope 21/21, staging dry-run pass
 ## Arena foundation release — main-targeted CI
 
 PR #423 (release policy) and #422 (canonical baseline) merged in order. The owner verified that the production main build uses `wrangler versions upload` (inactive artifact, not a live deployment); it is not a release blocker. Do not exercise production Version URLs. PR #424 now targets main; its Arena-only migrations leave the scheduler paused with no budget. Verify the dedicated deploy workflow and ledger after merge. No qualification or inference claimed.
+
+## Arena foundation deployment receipt
+
+PRs #423, #422 and #424 merged in order. [Main-targeted CI](https://github.com/ashini-x/parmar-ai/actions/runs/46119905288) passed; [push release validation](https://github.com/ashini-x/parmar-ai/actions/runs/46120209067) passed at `40627791`.
+
+[Dedicated Arena deployment](https://github.com/ashini-x/parmar-ai/actions/runs/46120209066) failed at remote D1 migration, Cloudflare 7403. Worker deploy and smoke test were not reached. Independent read-only query of Arena D1 `30df9bf6-e852-4f15-8fd7-43bd96cb1cdf` found only `0001_arena_engineer.sql`; `sie_control` does not exist. The SIE foundation is merged, not live. No inference or student cutover.
+
+- [ ] Restore the Arena Actions environment’s authorized D1 migration access; rerun failed jobs on run 46120209066. Verify migrations 0001–0003, paused=1, zero approved policies, staging Worker deployment and login smoke before claiming foundation acceptance. Do not skip migrations.
