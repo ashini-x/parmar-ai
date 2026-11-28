@@ -1,5 +1,8 @@
 # Production Test Plan: v2.8.0
 
+**SIE foundation (2026-11-28):** A successful authorization preflight does not exercise a Workflow. Dispatcher acceptance needs exact-instance and persisted-attempt recovery evidence. [Current staging receipt and next test](CONTINUATION.md).
+
+
 ## Core Telegram
 - `/start` returns.
 - `/help` returns and refreshes Telegram webhook `allowed_updates` to include `callback_query` before rendering Fatman controls.

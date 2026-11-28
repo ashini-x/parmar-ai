@@ -1,5 +1,8 @@
 # AI Pipeline
 
+**SIE foundation (2026-11-28):** No SIE provider invocation is wired into student generation. [Current staging receipt and next test](CONTINUATION.md).
+
+
 ## Input contract
 
 The Worker accepts private Telegram text or photo messages; video uploads and mixed photo/video albums are rejected. Albums over five photos are rejected and the bot explains the limit in chat. Captions are bounded by `MAX_QUESTION_LENGTH`. A single photo is processed directly; photo-only Telegram album updates are staged for a 2.5-second quiet period and combined into one doubt (maximum 5 photos).

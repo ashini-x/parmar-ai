@@ -1,5 +1,8 @@
 # Standard SSC Model Arena — Staging Handoff
 
+**SIE foundation (2026-11-28):** The SIE foundation deployment supersedes earlier Arena version receipts; it is not acceptance of Auto qualification. [Current staging receipt and next test](CONTINUATION.md).
+
+
 **Status:** PRs #409/#410/#412/#415/#416/#418 merged; Engineer v2 and bounded Auto-Router deployed to Arena staging Worker v18 at 100%; CI and login smoke passed; repeated benchmark and authenticated report acceptance pending  
 **Checkpoint:** 2026-11-22 IST  
 **Repository:** https://github.com/ashini-x/parmar-ai  

@@ -1,5 +1,8 @@
 # Operations Runbook
 
+**SIE foundation (2026-11-28):** Keep the Arena scheduler paused, Cron empty and the budget unseeded during dispatcher development. [Current staging receipt and next test](CONTINUATION.md).
+
+
 ## First-contact `/start` latency
 - The `/start` welcome text is intentionally unchanged.
 - Webhook authentication provisions only the dedicated `telegram_bots` table/index; it must not trigger the full analytics/BRVIN schema initializer.
