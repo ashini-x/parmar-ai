@@ -1,5 +1,8 @@
 # Security Model
 
+**SIE foundation (2026-11-28):** Manual dispatch must use the Arena admin session and CSRF protection. A preflight is not authorization to spend. [Current staging receipt and next test](CONTINUATION.md).
+
+
 ## Trust boundaries
 `Telegram -> Cloudflare Worker -> Durable Object / D1 / Queue -> Vertex AI`
 

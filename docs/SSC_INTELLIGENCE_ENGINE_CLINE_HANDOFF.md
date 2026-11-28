@@ -3,7 +3,7 @@
 **Canonical specification:** [SSC_INTELLIGENCE_ENGINE_AUTOPILOT_SPEC.md](SSC_INTELLIGENCE_ENGINE_AUTOPILOT_SPEC.md)  
 **ChatGPT discussion partner prompt:** [SSC_INTELLIGENCE_ENGINE_CONTINUATION_PROMPT.md](SSC_INTELLIGENCE_ENGINE_CONTINUATION_PROMPT.md)  
 **Repository:** https://github.com/ashini-x/parmar-ai  
-**Current documentation PR:** https://github.com/ashini-x/parmar-ai/pull/422
+The paused Arena foundation is deployed. Durable S1 dispatch and persisted attempt outcomes are next; keep Cron empty and inference disabled. See the [deployment and D1 receipt](CONTINUATION.md).
 
 > **Final product objective:** replace Gemini/Vertex AI completely as the production student answer-generation provider. After production cutover, student requests must use only qualified FreeModel candidates. **Do not implement or retain Gemini as a production fallback.** Gemini 3.8 Flash HIGH is used as a benchmark reference in isolated staging only.
 
@@ -62,7 +62,7 @@ The branch feat/photo-doubt-support was found 960 commits behind main with no un
 10. **Silent Authority must preserve trust boundaries.** Do not expose internal retrieval narration. Keep verified application-added Fatman/BRVIN citations and source provenance where current modes require them. Never bypass project/source access controls.
 11. **Preserve the per-chat Durable Object and Queue invariants exactly.** Admission, quotas, dedupe, order, claim, active lease, leaseVersion fencing, packet persistence and delivery must remain intact.
 12. **No bulk staging data in production.** Do not write SIE run/evidence tables or execute tournaments against production D1/Queue/DO.
-13. **No production runtime/config/secrets/traffic/deployment changes during staging phases.** A production implementation plan must be delivered and reviewed separately. Production code work requires explicit owner approval; production deploy/cutover requires another explicit approval.
+13. **No production runtime/config/secrets/traffic/deployment changes during staging phases.** Begin in Act Mode. Ordinary implementation, CI, merges and isolated staging deployment are authorized. After staging acceptance and soak, prepare and test the production integration. Only activation of the live student route requires final owner approval.
 14. Do not remove Google services still used by OCR, BRVIN, Google Search, OAuth or Owner Intelligence. The target is Gemini/Vertex student answer generation only.
 
 ## 4. Four-hour staging Autopilot architecture
@@ -170,21 +170,9 @@ Use existing AnswerPacket fields where possible:
 
 Provide BRVIN/AI Search/Qdrant context as trusted system context, not as visible retrieval narration. Avoid “according to your notes/sources” filler and unnecessary URLs. Preserve application-added Fatman citations, page links, source-grounded abstention, project authorization and page provenance wherever current modes require them. Do not attach retrieval context to modes that do not currently use it. Keep benchmark prompt variants versioned and compare both sides under identical prompt versions.
 
-## 8. Required execution method — Plan Mode then Act Mode
+## 8. Execution authority
 
-### Plan Mode
-1. Begin directly by reading the required docs and inspecting current code/resources described above. The Cline model and effort settings are already configured as stated in Section 1; do not re-check or revisit them.
-2. Produce a concise plan with:
-   - exact existing code path and files to reuse;
-   - proposed new/changed files;
-   - staging resources/secrets that must be created/configured;
-   - migrations and workflow/deployment impact;
-   - test plan;
-   - token/request/spend caps for the first real discovery cycle;
-   - exact blockers and owner-only steps;
-   - explicit statement that production remains untouched.
-3. Do not start a huge catalogue tournament or full benchmark during Plan Mode. Do not burn tokens on an unbounded discovery run.
-4. Wait for the owner's review of the plan before starting Act Mode.
+Begin in Act Mode. Ordinary implementation, CI, merges and isolated staging deployment are authorized. After staging acceptance and soak, prepare and test the production integration. Only activation of the live student route requires final owner approval.
 
 ### Act Mode
 1. Continue using the already-configured FreeModel API 6.2 Astra model with Medium effort. Do not ask the owner to reconfirm or reconfigure it.
@@ -199,7 +187,7 @@ Provide BRVIN/AI Search/Qdrant context as trusted system context, not as visible
 ## 9. Build sequence
 
 ### S0 — Verify current repository and resources
-- Verify main, open PR #422 and branch head; check recent PRs/issues.
+- Verify main, merged baseline #431 and branch head; check recent PRs/issues.
 - Read applicable AGENTS.md files.
 - Inspect source and tests for exact extension seams.
 - Verify staging Worker, D1 and any current deployment by read-only checks.
@@ -210,7 +198,7 @@ Provide BRVIN/AI Search/Qdrant context as trusted system context, not as visible
 - Add staging KV binding and create the dedicated namespace through the approved workflow/operator process.
 - Add the staging router-state DO if using the design above.
 - Add the durable SIE Workflow and export/binding.
-- Add 0 */4 * * * only to wrangler.arena-staging.jsonc.
+- Only after dispatcher acceptance and bounded operation, add 0 */4 * * * to wrangler.arena-staging.jsonc.
 - Add D1 migration for discovery runs, model registry, capability checks, qualification results, publications and audit.
 - Add manual authenticated trigger, pause/resume and status endpoints.
 - Tests: staging guards, idempotency/overlap, migration and no production config change.
@@ -247,10 +235,10 @@ Provide BRVIN/AI Search/Qdrant context as trusted system context, not as visible
 - Do not change production student generation.
 
 ### S6 — Production migration plan only
-After staging proves the shared router, produce an exact production implementation plan and present it to the owner. Do not start production-specific code until separately approved.
+Begin in Act Mode. Ordinary implementation, CI, merges and isolated staging deployment are authorized. After staging acceptance and soak, prepare and test the production integration. Only activation of the live student route requires final owner approval.
 
 ### S7 — Production implementation and deployment
-Only after explicit owner authorization:
+After staging acceptance and soak:
 - add distinct production KV binding/namespace;
 - configure production FreeModel secret;
 - connect the shared FreeModel-only router to the existing Queue generation path;
@@ -289,10 +277,10 @@ At each checkpoint update:
 Record exact branch/PR/latest commit, source files, migration state, workflows/CI IDs, test results, staging Worker version, discovery/benchmark cycle IDs, evidence URLs, qualification status, deployment status, owner acceptance, resource/secret requirements, blockers and the one next task. Separate proposed/implemented/tested/CI-passed/staging-deployed/staging-accepted/production-deployed/owner-accepted.
 
 **Every Cline milestone response MUST include the current direct GitHub links to both handoff prompts:**
-- Cline: https://github.com/ashini-x/parmar-ai/blob/docs/sie-autopilot-parity-build/docs/SSC_INTELLIGENCE_ENGINE_CLINE_HANDOFF.md
-- ChatGPT: https://github.com/ashini-x/parmar-ai/blob/docs/sie-autopilot-parity-build/docs/SSC_INTELLIGENCE_ENGINE_CONTINUATION_PROMPT.md
+- Cline: https://github.com/ashini-x/parmar-ai/blob/main/docs/SSC_INTELLIGENCE_ENGINE_CLINE_HANDOFF.md
+- ChatGPT: https://github.com/ashini-x/parmar-ai/blob/main/docs/SSC_INTELLIGENCE_ENGINE_CONTINUATION_PROMPT.md
 
-As soon as this branch changes, update the links in your report if the branch name changes. Always link the live current branch file, not a stale commit-local copy. Also provide the PR link.
+Link both main handoffs and the checkpoint PR.
 
 ## 12. Required final/checkpoint report format
 
@@ -310,7 +298,7 @@ As soon as this branch changes, update the links in your report if the branch na
 
 Do not state “complete” without the actual acceptance criteria and evidence. Do not ask the owner to wait for background work. Work only in the current session and report the completed partial scope honestly.
 
-## SIE implementation checkpoint — 2026-11-28 UTC
+## Historical — SIE implementation checkpoint — 2026-11-28 UTC
 
 Local only: `sie/autopilot-implementation` from `8a98a33`. Canonical handoffs synced from unchanged PR #422 (`ceb5c66`) at `03db928`; cycle admission implemented at `f0c1eeb`. The Arena-only 0002 migration starts paused; transactionally claimed cycles have stable IDs, one active slot and a 15-minute deadline. It is not yet dispatched by a Workflow. No remote migration, registry, Cron, PR, benchmark or production change. Inference: zero calls/tokens/spend.
 
@@ -318,7 +306,7 @@ Read-only evidence: persistent Arena login HTTP 200; staging Worker `ce187391-20
 
 Local gates: check passed; Worker suite 589/589; Node suite 67/67; Wrangler staging dry-run passed. No branch CI or live acceptance. On main the release classifier treats new SIE source paths as production changes. The Cloudflare Git integration built PR #422 against the production Worker preview system; trigger settings read returned 401. Do not push until production Worker build exclusion is verified. Do not merge on the current classifier. Next: verify build isolation, then wire the durable dispatcher, budget reservations and authenticated controls; keep inference disabled until spend is bounded.
 
-## Release isolation and cycle recovery — 2026-11-28 (local only)
+## Historical — Release isolation and cycle recovery — 2026-11-28 (local only)
 
 The 15-minute deadline is now an inspection threshold, not eviction. `4c71995` retains a slot through running, queued, waiting, paused, rollback and unknown states, including a status outage. Recovery requires a terminal status from the exact Workflow instance and an update conditional on the same active cycle ID. Never restart a retired Workflow ID. The dispatcher and funded inference steps are not yet connected.
 
@@ -328,25 +316,25 @@ Checks: TypeScript passed, Worker tests 589/589, Node suite 67/67, release scope
 
 Read-only GitHub evidence: main reported `protected:false`; production environment reported `protection_rules:[]` and `deployment_branch_policy:null`. Cloudflare trigger list returned 401. Do not publish until owner confirms branch isolation. Before merge ensure production Git integration cannot deploy main outside Actions, and verify main protection, environment approvals and credential isolation (see Operations Runbook).
 
-## Current publication checkpoint (supersedes earlier prerequisites)
+## Historical — Current publication checkpoint (supersedes earlier prerequisites)
 
 Branch previews are authorized; new rulesets or Environment approvals are not prerequisites for staging. Bootstrap `a4a6de35147f860eafab68751542365923373b94` preserves the existing main-push release path and secret names. Scope, main ref, event type and SHA must match. The dedicated Arena D1 migration is no longer skippable by commit message. All 21 local release-policy tests passed. GitHub rejected both authenticated push attempts with HTTP 403. No bootstrap PR, CI, deployment, model calls or spend. Restore session write access for contents, workflow updates and PR creation in this repository, then publish the policy-only branch first. Verify persistent Arena behavior separately after the implementation merge.
 
-## Publication update
+## Historical — Publication update
 
 The Codespaces Git publishing blocker is resolved. Policy-only [PR #423](https://github.com/ashini-x/parmar-ai/pull/423) uses head `fabc425`; its npm configuration matches CI lockfile resolution. No production or persistent Arena deployment. S1 cycle admission and recovery are local-tested; Workflow dispatch, budget reservation and runtime acceptance remain open.
 
-## S1 reservation ledger — implemented and tested, not deployed
+## Historical — S1 reservation ledger — implemented and tested, not deployed
 
 [Implementation commit](https://github.com/ashini-x/parmar-ai/commit/b43806fea8e410d5d9e2ee1cc2458950dc7dd519) on [PR #424](https://github.com/ashini-x/parmar-ai/pull/424); [policy #423](https://github.com/ashini-x/parmar-ai/pull/423) at `818160e` passed [release validation](https://github.com/ashini-x/parmar-ai/actions/runs/46117350258). Staging migration 0003 pins approved limits when a cycle is admitted. A single conditional D1 insert checks active state, pause, deadline, request/model counts, concurrency and worst-case tokens/micro-USD per cycle and model. Replay cannot authorize another call; releasing a slot does not refund its budget. No policy is seeded. This ledger is not yet connected to a provider. Never reserve estimated average usage in place of a verified worst-case bound.
 
 Tests: tsc passed, Worker 589/589, Node 70/70, scope 21/21, staging dry-run passed. Disposable local Wrangler D1 applied 0001–0003: paused=1, approved policies=0. Persistent Arena D1 read-only ledger has 0001 only. No workflow run, snapshot, qualification or inference; spend $0. Production build trigger lookup returned 401, so Actions classification alone does not establish main-push isolation. No merge or persistent deployment. Next: wire reservation to the durable staging dispatcher with a trusted price ceiling, provider timeout and persisted attempt result.
 
-## Arena foundation release — main-targeted CI
+## Historical — Arena foundation release — main-targeted CI
 
 PR #423 (release policy) and #422 (canonical baseline) merged in order. The owner verified that the production main build uses `wrangler versions upload` (inactive artifact, not a live deployment); it is not a release blocker. Do not exercise production Version URLs. PR #424 now targets main; its Arena-only migrations leave the scheduler paused with no budget. Verify the dedicated deploy workflow and ledger after merge. No qualification or inference claimed.
 
-## Arena foundation deployment receipt
+## Historical — Arena foundation deployment receipt
 
 PRs #423, #422 and #424 merged in order. [Main-targeted CI](https://github.com/ashini-x/parmar-ai/actions/runs/46119905288) passed; [push release validation](https://github.com/ashini-x/parmar-ai/actions/runs/46120209067) passed at `40627791`.
 
@@ -358,6 +346,6 @@ Arena deployment recovery: a main-only preflight dispatch verifies the environme
 
 [Preflight 46123105776](https://github.com/ashini-x/parmar-ai/actions/runs/46123105776) verified the expected account, staging D1 identity and zero-change write. The original run cannot be rerun with the fine-grained PAT. Recovery uses the unchanged Arena deployment workflow on a new Arena-only push explicitly declaring no Cron schedules. Do not activate or claim deployment until the migration ledger, pause state and login smoke are verified.
 
-## Persistent Arena foundation verified (scheduler paused)
+## Historical — Persistent Arena foundation verified (scheduler paused)
 
 [Credential preflight](https://github.com/ashini-x/parmar-ai/actions/runs/46123105776) verified account and dedicated D1 identity and edit access with zero rows changed. [Recovery PR #429](https://github.com/ashini-x/parmar-ai/pull/429) left Cron schedules empty. The [guarded deployment](https://github.com/ashini-x/parmar-ai/actions/runs/46123746331) at `8c4a023` applied the migrations, deployed only `parmar-ai-arena-staging`, and passed the admin login smoke test. Independent D1 read: 0001, 0002, 0003 applied; paused=1, approved budget policies=0, cycles=0, reservations=0. Production deployment ID and version split unchanged. This accepts the foundation, not S1 dispatch or the full autopilot.

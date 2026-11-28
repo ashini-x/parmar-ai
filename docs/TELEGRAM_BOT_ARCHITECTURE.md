@@ -1,5 +1,8 @@
 # Locked Telegram Bot Architecture — Reusable Production Baseline
 
+**SIE foundation (2026-11-28):** The student Queue generation route and per-chat admission remain unchanged. [Current staging receipt and next test](CONTINUATION.md).
+
+
 **Status:** Locked as the production reference architecture  
 **As-built source:** `ashini-x/parmar-ai`  
 **Locked on:** 2026-11-07  

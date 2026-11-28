@@ -1,9 +1,11 @@
-# SIE handoff
+# SIE handoff — paused staging foundation (28 November 2026)
 
-## Persistent Arena foundation verified (scheduler paused)
+[Documentation PR #432](https://github.com/ashini-x/parmar-ai/pull/432) · [Implementation handoff](https://github.com/ashini-x/parmar-ai/blob/main/docs/SSC_INTELLIGENCE_ENGINE_CLINE_HANDOFF.md) · [Review handoff](https://github.com/ashini-x/parmar-ai/blob/main/docs/SSC_INTELLIGENCE_ENGINE_CONTINUATION_PROMPT.md)
 
-[Credential preflight](https://github.com/ashini-x/parmar-ai/actions/runs/46123105776) verified account and dedicated D1 identity and edit access with zero rows changed. [Recovery PR #429](https://github.com/ashini-x/parmar-ai/pull/429) left Cron schedules empty. The [guarded deployment](https://github.com/ashini-x/parmar-ai/actions/runs/46123746331) at `8c4a023` applied the migrations, deployed only `parmar-ai-arena-staging`, and passed the admin login smoke test. Independent D1 read: 0001, 0002, 0003 applied; paused=1, approved budget policies=0, cycles=0, reservations=0. Production deployment ID and version split unchanged. This accepts the foundation, not S1 dispatch or the full autopilot.
+[PR #427](https://github.com/ashini-x/parmar-ai/pull/427) pinned the Arena preflight account; [#428](https://github.com/ashini-x/parmar-ai/pull/428) requested the [zero-row D1 preflight](https://github.com/ashini-x/parmar-ai/actions/runs/46123105776). [#429](https://github.com/ashini-x/parmar-ai/pull/429) restored the isolated release with empty Cron. [Deployment 46123746331](https://github.com/ashini-x/parmar-ai/actions/runs/46123746331) deployed `1f4af83b-dbc7-47d6-98d0-b1c431f7edd1` to [Arena staging](https://parmar-ai-arena-staging.thenewtongs.workers.dev/admin/login).
 
-[Manual dispatch 46125995422](https://github.com/ashini-x/parmar-ai/actions/runs/46125995422) passed on main: dedicated D1 preflight only, zero rows changed, deploy skipped. Manual preflight is time-bounded; never use it as deployment acceptance.
+[#430](https://github.com/ashini-x/parmar-ai/pull/430) recorded dedicated D1 `30df9bf6-e852-4f15-8fd7-43bd96cb1cdf`: migrations 0001–0003 applied, paused=1, no approved policy, cycles, cycle budgets or reservations. No deployed Cron schedules. These are foundation receipts, not fresh queries or Workflow acceptance.
 
-- [ ] Implement staging-only durable workflow dispatch with stable attempt IDs and persisted outcomes. Keep Cron disabled and spend unapproved until all acceptance gates pass.
+[#431](https://github.com/ashini-x/parmar-ai/pull/431) bounded preflight runtime. CLI write access restored; [manual dispatch](https://github.com/ashini-x/parmar-ai/actions/runs/46125995422) passed preflight with zero rows changed and deployment skipped. No new deployment, model calls, qualification, registry or production change in this documentation checkpoint.
+
+- [ ] S1: dispatch the exact durable Workflow instance from authenticated, CSRF-protected staging controls; persist stable attempt IDs and outcomes. Test crash/retry, pause and budget denial with no-cost providers. Keep Cron empty.
