@@ -30,12 +30,12 @@ jobs:
       - name: Verify authenticated database identity and write authorization
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           python3 - <<'PYTHON'
-          import json, os, re, urllib.request
+          import hashlib, json, os, urllib.request
           account = os.environ['CF_ACCOUNT']
-          if not re.fullmatch('[0-9a-f]{32}', account):
+          if hashlib.sha256(account.encode()).hexdigest() != '005286daa0773188998b6c42483d1af84f50e58c3b43532def07aa39f38f1c03':
               raise SystemExit('Invalid account setting')
           db = '30df9bf6-e852-4f15-8fd7-43bd96cb1cdf'
           base = f'https://api.cloudflare.com/client/v4/accounts/{account}/d1/database/{db}'

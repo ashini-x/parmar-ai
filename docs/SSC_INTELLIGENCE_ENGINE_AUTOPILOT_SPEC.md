@@ -729,3 +729,5 @@ PRs #423, #422 and #424 merged in order. [Main-targeted CI](https://github.com/a
 - [ ] Restore the Arena Actions environment’s authorized D1 migration access; rerun failed jobs on run 46120209066. Verify migrations 0001–0003, paused=1, zero approved policies, staging Worker deployment and login smoke before claiming foundation acceptance. Do not skip migrations.
 
 Arena deployment recovery: a main-only preflight dispatch verifies the environment credential against the dedicated database identity and a zero-row write. It cannot migrate or deploy. Rerun the failed deployment only after this check passes; require the original exact target guard and independently verify paused state.
+
+Recovery uses an exact-account D1 preflight before migrations. A validation-only sentinel permits a main-push preflight without granting a PAT Actions write access.

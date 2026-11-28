@@ -12,7 +12,8 @@
       "scripts/release-path-owners.json",
       "scripts/release-scope.mjs",
       "scripts/verify-m14-staging-config.mjs",
-      "test/release-scope.node.test.mjs"
+      "test/release-scope.node.test.mjs",
+      ".github/workflows/arena-staging-preflight.yml"
     ],
     "docs": [
       "AI_USAGE_POLICY.md",
@@ -96,7 +97,8 @@
       "docs/VERSIONING.md",
       "packages/brvin-connector/README.md",
       "prompts/README.md",
-      "reports/README.md"
+      "reports/README.md",
+      "docs/arena-staging-preflight-request.md"
     ],
     "validation": [
       "LICENSE",

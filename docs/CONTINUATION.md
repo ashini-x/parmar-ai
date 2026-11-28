@@ -1,5 +1,5 @@
 # Arena recovery
 
-Arena deployment recovery: a main-only preflight dispatch verifies the environment credential against the dedicated database identity and a zero-row write. It cannot migrate or deploy. Rerun the failed deployment only after this check passes; require the original exact target guard and independently verify paused state.
+Registering a validation-only sentinel and a separate preflight workflow. Account setting uses environment secret first then variable, checked against the expected account. No deployment or activation.
 
-- [ ] Verify preflight and retry run 46120209066. No scheduler activation.
+- [ ] Merge the sentinel preflight; verify its actual job before recovering the guarded deployment.
