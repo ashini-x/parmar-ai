@@ -1,5 +1,5 @@
 # Release policy bootstrap
 
-Installed in this branch only: base-owned release classification; main push routes Arena-only changes to persistent staging, never production. Unknown and mixed changes fail closed. Normal production paths retain their existing credentials. No deployment on a PR.
+PR #423: scope and release validation passed at a4a6de3; production was skipped. Cloudflare preview failed without published diagnostics. npm 10 reproduced a peer-resolution failure with the new lockfile. Repository npm config now matches CI. No persistent deployment.
 
-- [ ] Validate policy-only PR and confirm no deployment from the bootstrap. Then integrate SIE separately.
+- [ ] Verify remote checks on corrected head before publishing SIE implementation.

@@ -305,7 +305,8 @@
     ],
     "production-web": [
       "package.json",
-      "package-lock.json"
+      "package-lock.json",
+      ".npmrc"
     ],
     "m14": [
       "scripts/m14-staging-registry.sql",
