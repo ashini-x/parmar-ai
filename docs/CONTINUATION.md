@@ -12,3 +12,5 @@
 
 Branch `sie/exact-instance-dispatch` adds the isolated D1-to-Workflow dispatch primitive and mock lost-response/replay coverage; no binding or provider is enabled. Fresh staging read: recorded Worker version at 100%, no schedules; D1 paused, three migrations, zero policies, cycles, cycle budgets and reservations.
 - [ ] Wire the dedicated staging-only Workflow class and binding to this primitive through authenticated CSRF-protected manual controls; persist mock attempt outcomes before enabling inference.
+
+[PR #433](https://github.com/ashini-x/parmar-ai/pull/433), implementation `cca51f49`: typecheck, Node 71/71, Worker 589/589 and Arena dry-run passed. Cloudflare preview build `8a555363-2186-46a5-a0a0-9eb4de0870ad` failed; build-details API returned 401/12006. Diagnose via Workers Builds read access and require a passing head check before merge. No deployment or provider spend.
