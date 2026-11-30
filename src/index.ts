@@ -95,6 +95,7 @@ import { LEGACY_TELEGRAM_BOT_CONNECTION_ID, findTelegramBotByWebhookSecret, getA
 const QUEUE_MAX_RETRIES = 10;
 const STATUS_TEXT = "Thinking…";
 const BOT_BRAND_NAME = "परमार्थAI";
+const FLOWTEST_REPLY_TEXT = "Hello! 👋 Parmar AI deployment flow is working successfully.";
 import { HELP_VOICE_URL, PARMAR_SIR_VOICE_URL, START_WELCOME_VOICE_URL } from "./telegram/voice-assets";
 const RATE_LIMIT_TEXT = "Abhi ek saath kaafi doubts aa rahe hain. Thoda gap dekar phir doubt bhejna 🙂";
 const DAILY_LIMIT_TEXT = "Aaj ke liye tumhara 10/10 daily question limit complete ho gaya hai. Yeh limit har din raat 12:00 AM (midnight, India Standard Time) par reset hoti hai. Uske baad phir questions bhejna 🙌";
@@ -904,6 +905,19 @@ async function handleTelegramWebhook(request: Request, env: Env, requestId: stri
       sendTelegramMessage(env, chatId, `${BOT_BRAND_NAME} abhi private chat mein SSC doubts ke liye optimized hai. Mujhe DM karke doubt bhejo. 📚`, messageId),
     );
     return withRequestId(json({ ok: true, rejected: "private_chat_only" }), requestId);
+  }
+
+  if (/^\/flowtest(?:@\w+)?$/i.test(text)) {
+    await bestEffortTelegram("flowtest", () =>
+      sendTelegramMessageWithToken(
+        bot.token,
+        chatId,
+        FLOWTEST_REPLY_TEXT,
+        undefined,
+        false,
+      ),
+    );
+    return withRequestId(json({ ok: true, flowtest: true }), requestId);
   }
 
   const analyticsUser = buildAnalyticsUser(message!, chatId);
