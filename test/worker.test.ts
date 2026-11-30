@@ -172,7 +172,7 @@ describe("Parmar AI production worker", () => {
     expect(response.headers.get("allow")).toBe("GET");
   });
 
-  it("replies exactly once to the invoking private chat without database, queue or AI access", async () => {
+  it("does not execute the retired /flowtest command", async () => {
     const chatId = 1_700_000_000_001;
     const webhookSecret = "flowtest-webhook-secret";
     const botToken = "123456:flowtest-bot-token";
@@ -196,15 +196,15 @@ describe("Parmar AI production worker", () => {
     });
     vi.stubGlobal("fetch", fakeFetch);
 
-    const flowtestEnv = Object.assign(Object.create(testEnv), {
+    const commandEnv = Object.assign(Object.create(testEnv), {
       DB: undefined,
       TELEGRAM_BOT_TOKEN: botToken,
       TELEGRAM_WEBHOOK_SECRET: webhookSecret,
       QUESTION_QUEUE: {
-        send: async () => { throw new Error("/flowtest must not enqueue a question"); },
+        send: async () => { throw new Error("Unrecognized command must not enqueue a question"); },
       },
       JOB_DEDUPE: {
-        idFromName: () => { throw new Error("/flowtest must not access the Durable Object"); },
+        idFromName: () => { throw new Error("Unrecognized command must not access the Durable Object"); },
       },
     }) as Env;
 
@@ -224,20 +224,16 @@ describe("Parmar AI production worker", () => {
           text: "/flowtest",
         },
       }),
-    }), flowtestEnv, context);
+    }), commandEnv, context);
     await waitOnExecutionContext(context);
 
     expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toMatchObject({ ok: true, flowtest: true });
-    expect(telegramCalls).toHaveLength(1);
-    expect(telegramCalls[0].url).toBe(`https://api.telegram.org/bot${botToken}/sendMessage`);
-    expect(telegramCalls[0].payload).toEqual({
-      chat_id: chatId,
-      text: "Hello! 👋 Parmar AI deployment flow is working successfully.",
-      parse_mode: "HTML",
-      link_preview_options: { is_disabled: true },
-    });
-    expect(telegramCalls.some(({ payload }) => payload.chat_id !== chatId)).toBe(false);
-    expect(fakeFetch).toHaveBeenCalledTimes(1);
+    const body = await response.json() as Record<string, unknown>;
+    expect(body).toMatchObject({ ok: true, preflightFailed: true });
+    expect(JSON.stringify(body)).not.toContain("Hello! 👋 Parmar AI deployment flow is working successfully.");
+    expect(telegramCalls.length).toBeGreaterThan(0);
+    expect(telegramCalls.every(({ payload }) =>
+      payload.text !== "Hello! 👋 Parmar AI deployment flow is working successfully.",
+    )).toBe(true);
   });
 });
