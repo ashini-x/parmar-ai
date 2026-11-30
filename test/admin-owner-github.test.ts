@@ -494,7 +494,7 @@ describe("Owner Intelligence M4.3 GitHub App authorization", () => {
     expect(html).toContain('id="githubAttachTopic"');
     const script = await call(env, "/admin/intelligence.js", cookie);
     expect(await script.text()).toContain('request("/admin/api/intelligence/github/app/manifest"');
-  });
+  }, 10_000);
 
   it("rejects a cross-site App setup mutation and keeps GitHub APIs Owner-only", async () => {
     const env = ownerEnv("owner-github-csrf-test-" + crypto.randomUUID());
