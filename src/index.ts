@@ -25,6 +25,7 @@ import { buildTelegramMenuCommandTargets, buildTelegramMenuCommands, isAdminComm
 import { parseExamSelectionAction, parseHelpMenuAction, SSC_EXAM_OPTIONS } from "./telegram/help-menu";
 import { PHOTO_CAPTION_REQUIRED_TEXT } from "./telegram/photo-intent";
 import { buildProfileText } from "./telegram/profile";
+import { revisionTopics } from "./core/profile-topics";
 import { addRequestId, getOrCreateRequestId } from "./core/request-id";
 import {
   deleteTelegramMessage,
@@ -150,6 +151,7 @@ interface TelegramUpdate {
 interface PhotoAlbumStageResponse { action: "staged" | "duplicate" | "too_many" | "closed" | "rejected"; }
 
 interface BeginJobResponse {
+  admittedQuestion?: string;
   action: "new" | "duplicate" | "rate_limited" | "retry_ack";
   quizCount?: number;
   fatmanModeSnapshot?: boolean;
@@ -457,6 +459,11 @@ async function handleHelpMenuCallback(
       return;
     }
 
+    if (action === "revision") {
+      await sendTelegramMessage(env, chatId, "Send /revise to practise one MCQ on a topic from your revision queue.", undefined, botConnectionId);
+      return;
+    }
+
     if (action === "profile") {
       const [profile, usage] = await Promise.all([
         getStudentProfile(env, chatId),
@@ -511,6 +518,7 @@ async function handleHelpMenuCallback(
       return;
     }
 
+    if (action !== "reset_confirm" && action !== "delete_confirm") return;
     const isReset = action === "reset_confirm";
     const statusText = isReset
       ? "**Resetting your study profile…**\n\nPlease wait while we clear your study progress."
@@ -898,7 +906,7 @@ async function handleTelegramWebhook(request: Request, env: Env, requestId: stri
 
   const text = (message?.text ?? message?.caption ?? "").trim();
   const photoFileId = getTelegramPhotoFileId(message?.photo);
-  const questionText = text || (photoFileId ? DEFAULT_PHOTO_QUESTION : "");
+  let questionText = text || (photoFileId ? DEFAULT_PHOTO_QUESTION : "");
   if (chatType && chatType !== "private") {
     await bestEffortTelegram("group_scope", () =>
       sendTelegramMessage(env, chatId, `${BOT_BRAND_NAME} abhi private chat mein SSC doubts ke liye optimized hai. Mujhe DM karke doubt bhejo. 📚`, messageId),
@@ -907,6 +915,13 @@ async function handleTelegramWebhook(request: Request, env: Env, requestId: stri
   }
 
   const analyticsUser = buildAnalyticsUser(message!, chatId);
+  const revisionCommand = /^\/revise(?:@([a-z][a-z0-9_]{0,31}))?$/i.exec(text);
+  if (/^\/revise/i.test(text) && (
+    !revisionCommand || !message?.text || photoFileId || chatType !== "private" || message.from?.id !== chatId ||
+    (revisionCommand[1] && bot.username && revisionCommand[1].toLowerCase() !== bot.username.toLowerCase())
+  )) {
+    return withRequestId(json({ ok: true, rejected: "invalid_revision_command" }), requestId);
+  }
   // Do not start first-contact analytics/schema work before /start delivers its
   // welcome. Other updates retain the same first-seen tracking behavior.
   if (!isStartCommand(text)) {
@@ -1244,7 +1259,7 @@ async function handleTelegramWebhook(request: Request, env: Env, requestId: stri
     return withRequestId(json({ ok: true }), requestId);
   }
 
-  if (isStudyPlanQuery(text)) {
+  if (!revisionCommand && isStudyPlanQuery(text)) {
     queueAnalytics(ctx, "study_plan", () => recordEvent(env, "study_plan", analyticsUser));
     const profile = await getStudentProfile(env, chatId);
     await bestEffortTelegram("study_plan", () => sendTelegramMessage(env, chatId, buildStudyPlanText(profile), messageId));
@@ -1313,8 +1328,21 @@ async function handleTelegramWebhook(request: Request, env: Env, requestId: stri
     return withRequestId(json({ ok: true, rejected: "photo_caption_required" }), requestId);
   }
 
-  const mcqRequest = isMcqRequest(text);
-  const parsedQuizCount = mcqRequest ? parseRequestedMcqCount(text) : 1;
+  if (revisionCommand) {
+    const { profile, admittedQuestion } = await jobStoreRequest<{ profile: StudentProfile; admittedQuestion?: string }>(env, chatId, {
+      action: "get_profile", forQuestion: true, updateId, botConnectionId: bot.connectionId,
+    });
+    const [topic] = revisionTopics(profile.revisionQueue);
+    if (!admittedQuestion && !topic) {
+      await sendTelegramMessageWithToken(bot.token, chatId,
+        "No personalized revision topics recorded yet. Tell me when a topic confuses you, feels like a weakness, or needs revision. Once it’s recorded, send /revise for a practice quiz.",
+        messageId);
+      return withRequestId(json({ ok: true }), requestId);
+    }
+    questionText = admittedQuestion ?? `1 MCQ on ${topic}`;
+  }
+  const mcqRequest = isMcqRequest(questionText);
+  const parsedQuizCount = mcqRequest ? parseRequestedMcqCount(questionText) : 1;
 
   if (mcqRequest && parsedQuizCount > MAX_QUIZ_BATCH_SIZE) {
     await bestEffortTelegram("quiz_batch_too_large", () =>
@@ -1467,7 +1495,9 @@ async function handleTelegramWebhook(request: Request, env: Env, requestId: stri
     return await reportPreflightFailure("fatman_mode_lookup", admissionState.mode.reason);
   }
   webhookTimings.suspensionAndModeLookupMs = Date.now() - admissionStartedAt;
-  const fatmanModeSnapshot = admissionState.mode.value.active === true;
+  // Fatman is text-only. This command requests an ordinary native poll for
+  // this job only; it does not change the student's saved book mode.
+  const fatmanModeSnapshot = !revisionCommand && admissionState.mode.value.active === true;
 
   if (mcqRequest) {
     await jobStoreRequest(env, chatId, { action: "clear_pending_quiz" }).catch(() => undefined);
@@ -1518,6 +1548,8 @@ async function handleTelegramWebhook(request: Request, env: Env, requestId: stri
   }
 
   if (begin.action === "retry_ack") {
+    // A revision priority can change between delivery attempts.
+    questionText = begin.admittedQuestion ?? questionText;
     const retryJob: QuestionJob = {
       version: 2,
       botConnectionId: bot.connectionId,
@@ -1811,7 +1843,7 @@ async function handleQuestionBatch(batch: MessageBatch<QuestionJob>, env: Env, c
       };
       const contextReadStartedAt = Date.now();
       const questionContextPromise = loadQuestionContextInParallel(
-        () => getStudentProfile(env, job.chatId),
+        () => getStudentProfile(env, job.chatId, true),
         () => jobStoreRequest<{ ok: true; recentConversation: ConversationTurn[] }>(env, job.chatId, {
           action: "get_conversation",
           botConnectionId: job.botConnectionId,
@@ -2509,8 +2541,8 @@ async function deliverAnswer(env: Env, job: QuestionJob, statusMessageId: number
   );
 }
 
-async function getStudentProfile(env: Env, chatId: number): Promise<StudentProfile> {
-  const response = await jobStoreRequest<{ ok: true; profile: StudentProfile }>(env, chatId, { action: "get_profile" });
+async function getStudentProfile(env: Env, chatId: number, forQuestion = false): Promise<StudentProfile> {
+  const response = await jobStoreRequest<{ ok: true; profile: StudentProfile }>(env, chatId, { action: "get_profile", forQuestion });
   return response.profile;
 }
 

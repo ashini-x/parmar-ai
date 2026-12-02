@@ -373,7 +373,7 @@ describe("Telegram HTML rich-text delivery", () => {
 });
 
 describe("Telegram welcome voice delivery", () => {
-  it("sends the Help voice with all four controls in one inline row and no BRɅIN footer", async () => {
+  it("sends the Help voice with the original controls plus a Revision row and no BRɅIN footer", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
       ok: true,
       result: { message_id: 127 },
@@ -400,7 +400,7 @@ describe("Telegram welcome voice delivery", () => {
           { text: "Profile", callback_data: "help:profile" },
           { text: "Reset", callback_data: "help:reset" },
           { text: "Delete", callback_data: "help:delete" },
-        ]],
+        ], [{ text: "Revision", callback_data: "help:revision" }]],
       },
     });
   });

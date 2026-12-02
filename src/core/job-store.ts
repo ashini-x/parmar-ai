@@ -6,7 +6,7 @@ import { sendTelegramChatActionWithToken, sendTelegramMessage } from "../telegra
 import { hasUnlimitedAiAccess } from "../analytics/db";
 import { LEGACY_TELEGRAM_BOT_CONNECTION_ID, getTelegramTypingToken, isTelegramBotConnectionActive } from "../telegram/bot-store";
 import { getCaptionedPhotoQuestion, PHOTO_CAPTION_REQUIRED_TEXT } from "../telegram/photo-intent";
-import { isStudyProfileTopic } from "./profile-topics";
+import { isStudyProfileTopic, revisionTopics } from "./profile-topics";
 
 const TYPING_HEARTBEAT_MS = 4_000;
 const TYPING_WAIT_HEARTBEAT_MS = 2_500;
@@ -113,6 +113,7 @@ interface StoredQuizResultContext {
 }
 
 interface BeginResponse {
+  admittedQuestion?: string;
   action: "new" | "duplicate" | "rate_limited" | "retry_ack";
   quizCount?: number;
   fatmanModeSnapshot?: boolean;
@@ -171,7 +172,14 @@ export class JobDedupe extends DurableObject {
       case "complete": return this.json(await this.complete(body));
       case "get_fatman_mode": return this.json({ ok: true, active: await this.getFatmanMode(String(body.botConnectionId ?? LEGACY_TELEGRAM_BOT_CONNECTION_ID)) });
       case "set_fatman_mode": return this.json(await this.setFatmanMode(body));
-      case "get_profile": return this.json({ ok: true, profile: await this.getProfile() });
+      case "get_profile": {
+        // Only command admission supplies an update ID. Recover the original
+        // question on webhook retry even if the revision queue is now empty.
+        const record = body.forQuestion === true && body.updateId !== undefined
+          ? await this.ctx.storage.get<JobRecord>(await this.resolveJobKey(String(body.botConnectionId), positiveNumber(body.updateId)))
+          : undefined;
+        return this.json({ ok: true, profile: await this.getProfile(body.forQuestion === true), admittedQuestion: record?.question });
+      }
       case "get_usage": return this.json({ ok: true, usage: await this.getUsage(positiveNumber(body.telegramUserId)) });
       case "get_conversation": return this.json({ ok: true, recentConversation: await this.getConversation(positiveNumber(body.updateId), String(body.botConnectionId ?? LEGACY_TELEGRAM_BOT_CONNECTION_ID), body.fatmanModeSnapshot === true) });
       case "set_pending_quiz": return this.json(await this.setPendingQuiz(body));
@@ -613,7 +621,7 @@ export class JobDedupe extends DurableObject {
         if (existing.state === "done" || existing.state === "queued" || existing.state === "processing") {
           return { action: "duplicate", statusMessageId: existing.statusMessageId, quizCount: existing.quizCount, fatmanModeSnapshot: existing.fatmanModeSnapshot };
         }
-        return { action: "retry_ack", statusMessageId: existing.statusMessageId, quizCount: existing.quizCount, fatmanModeSnapshot: existing.fatmanModeSnapshot };
+        return { action: "retry_ack", admittedQuestion: existing.question, statusMessageId: existing.statusMessageId, quizCount: existing.quizCount, fatmanModeSnapshot: existing.fatmanModeSnapshot };
       }
 
       const storedRate = await transaction.get<RateMeta>(RATE_LIMIT_META_KEY);
@@ -925,10 +933,15 @@ export class JobDedupe extends DurableObject {
     return { ok: true, active };
   }
 
-  private async getProfile(): Promise<StudentProfile> {
+  private async getProfile(forQuestion = false): Promise<StudentProfile> {
     const stored = await this.ctx.storage.get<unknown>(PROFILE_KEY);
     if (!stored) return { ...DEFAULT_PROFILE, recentTopics: [], recentSubjects: [], attentionTopics: [], revisionQueue: [], learningSignals: [] };
 
+    // Filter before legacy normalization can stringify non-text values. This
+    // view is for prompting only: do not prune stored learning data on read.
+    if (forQuestion && isRecord(stored)) {
+      return normalizeProfile({ ...stored, revisionQueue: revisionTopics(stored.revisionQueue) });
+    }
     const normalized = normalizeProfile(stored);
     if (profileNeedsMigration(stored, normalized)) {
       await this.ctx.storage.put(PROFILE_KEY, normalized);
@@ -1332,7 +1345,8 @@ export function normalizeProfile(profile: unknown): StudentProfile {
   const recentTopics = normalizeStringArray(source.recentTopics, 10);
   const recentSubjects = normalizeStringArray(source.recentSubjects, 6);
   const legacyAttention = normalizeStringArray(source.attentionTopics, 6);
-  const revisionQueue = normalizeStringArray(source.revisionQueue, 6);
+  const revisionQueue = normalizeStringArray(Array.isArray(source.revisionQueue)
+    ? source.revisionQueue.filter((item) => typeof item === "string") : [], 6);
   const lastUpdatedAt = safeNonNegativeInteger(source.lastUpdatedAt);
 
   let learningSignals = normalizeLearningSignals(source.learningSignals);

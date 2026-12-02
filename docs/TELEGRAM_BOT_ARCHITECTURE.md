@@ -28,6 +28,8 @@ The user-visible Telegram response is separated from slow work without sacrifici
 
 ## 2. Component map
 
+In a student's private chat, `/revise` (also `/revise@BotName`) takes the first valid topic in the existing revision queue, most recent first. It submits one explicitly topic-anchored MCQ through normal suspension checks, Durable Object admission, quotas, Queue processing and native poll delivery. If there is no usable topic, the bot explains how revision priorities are recorded without creating a job or spending question quota. **Help → Revision** explains the command without running it; the persistent command menu remains Help and Admin.
+
 | Component | Current implementation | Owns |
 |---|---|---|
 | Telegram ingress | Cloudflare Worker, `src/index.ts` | Webhook authentication, update routing, commands, acknowledgement, Queue publication |

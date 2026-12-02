@@ -1,7 +1,8 @@
 import { env } from "cloudflare:workers";
 import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import worker from "../src";
+import * as gemini from "../src/ai/gemini";
 import type { Env, QuestionJob } from "../src/config/env";
 import { markTelegramBotDisconnected, saveTelegramBot } from "../src/telegram/bot-store";
 
@@ -62,6 +63,176 @@ const answerPacket = {
   detectedExam: null,
   timeSensitive: false,
 };
+
+describe("personalized revision webhook", () => {
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+  // Overlay revision topics on the stored profile; use real DO admission
+  // and dedupe except when simulating an explicit burst denial.
+  async function student(revisionQueue: string[], burstLimited = false) {
+    const chatId = 1_710_000_000_000 + Math.floor(Math.random() * 100_000_000);
+    const actions: Array<{ action: string; question?: string }> = [];
+    const profileReaders: string[] = [];
+    const jobs: QuestionJob[] = [];
+    const polls: Record<string, unknown>[] = [];
+    const telegramMessages: Array<{ chat_id: number; text: string }> = [];
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+      if (url.origin !== "https://api.telegram.org") throw new Error("Unexpected external service");
+      if (url.pathname.endsWith("/sendPoll")) {
+        polls.push(JSON.parse(String(init?.body)));
+        return Response.json({ ok: true, result: { message_id: 78, poll: { id: `poll-${chatId}` } } });
+      }
+      if (url.pathname.endsWith("/sendMessage")) telegramMessages.push(JSON.parse(String(init?.body)));
+      return Response.json({ ok: true, result: { message_id: 77 } });
+    });
+    const commandEnv = Object.assign({}, testEnv, {
+      TELEGRAM_BOT_ENCRYPTION_KEY: "revision-test-only",
+      QUESTION_QUEUE: { send: async (job: QuestionJob) => { jobs.push(job); } },
+      JOB_DEDUPE: {
+        idFromName: (name: string) => name,
+        get: (name: string) => ({ fetch: async (url: string, init: { method: string; headers: Record<string, string>; body: string }) => {
+          const body = JSON.parse(String(init.body));
+          actions.push(body);
+          if (body.action === "get_profile") {
+            profileReaders.push(name);
+            const result = await callJobStore<{ profile: Record<string, unknown>; admittedQuestion?: string }>(Number(name), body);
+            return Response.json({ ...result, profile: { ...result.profile, revisionQueue } });
+          }
+          if (body.action === "begin" && burstLimited) return Response.json({ action: "rate_limited", rateLimitReason: "burst", notify: true });
+          return testEnv.JOB_DEDUPE.get(testEnv.JOB_DEDUPE.idFromName(name)).fetch(url, init);
+        } }),
+      },
+    }) as Env;
+    const connectionId = `revision-test-${chatId}`;
+    const webhookSecret = `revision-secret-${chatId}`;
+    await saveTelegramBot(commandEnv, { connectionId, botId: chatId, username: "RevisionBot", token: "123456:revision-test-only", webhookSecret, status: "active" });
+    onTestFinished(async () => { await markTelegramBotDisconnected(commandEnv, connectionId, "synthetic test cleanup"); });
+    async function post(text: string, sender = chatId, chatType = "private", expectedStatus = 200) {
+      const ctx = createExecutionContext();
+      const response = await worker.fetch(new Request("https://example.test/telegram/webhook", {
+        method: "POST",
+        headers: { "content-type": "application/json", "X-Telegram-Bot-Api-Secret-Token": webhookSecret },
+        body: JSON.stringify({ update_id: 101, message: { message_id: 1, chat: { id: chatId, type: chatType },
+          from: { id: sender, is_bot: false }, text } }),
+      }), commandEnv, ctx);
+      await waitOnExecutionContext(ctx);
+      expect(response.status).toBe(expectedStatus);
+      return response.json();
+    }
+    return { chatId, connectionId, post, actions, jobs, profileReaders, telegramMessages, polls, commandEnv };
+  }
+
+  it.each(["/revise", "/revise@RevisionBot"])("admits %s as one quiz on the owner's first valid topic", async command => {
+    const s = await student(["greeting", "  Photosynthesis  ", "Federalism"]);
+    expect(await s.post(command)).toMatchObject({ queued: true });
+    expect(s.profileReaders).toEqual([String(s.chatId)]);
+    expect(s.actions.filter(a => a.action === "begin")).toEqual([expect.objectContaining({
+      chatId: s.chatId, telegramUserId: s.chatId, question: "1 MCQ on Photosynthesis", requestedQuizCount: 1,
+    })]);
+    expect(s.jobs).toEqual([expect.objectContaining({ chatId: s.chatId, telegramUserId: s.chatId,
+      question: "1 MCQ on Photosynthesis", quizCount: 1 })]);
+    expect(await s.post(command)).toMatchObject({ duplicate: true });
+    expect(s.jobs).toHaveLength(1);
+    expect(await callJobStore(s.chatId, { action: "get_usage", telegramUserId: s.chatId }))
+      .toMatchObject({ usage: { dayCount: 1 } });
+  });
+
+  it.each([[], [" ", "greeting"]].map(topics => ({ topics })))("explains no usable topics without admission: $topics", async ({ topics }) => {
+    const s = await student(topics);
+    expect(await s.post("/revise")).toMatchObject({ ok: true });
+    expect(s.actions.map(a => a.action)).toEqual(["get_profile"]);
+    expect(s.telegramMessages).toEqual([expect.objectContaining({ chat_id: s.chatId,
+      text: expect.stringMatching(/revision/i) })]);
+    expect(s.jobs).toHaveLength(0);
+  });
+
+  it("recovers a failed publication after the student's priorities have been cleared", async () => {
+    const priorities = ["Federalism"];
+    const s = await student(priorities);
+    vi.spyOn(s.commandEnv.QUESTION_QUEUE, "send").mockRejectedValueOnce(new Error("Synthetic queue failure"));
+    expect(await s.post("/revise", s.chatId, "private", 500)).toEqual({ ok: false });
+    expect(s.jobs).toHaveLength(0);
+    priorities.length = 0;
+    expect(await s.post("/revise")).toMatchObject({ queued: true, recovered: true });
+    expect(s.jobs).toEqual([expect.objectContaining({ question: "1 MCQ on Federalism", quizCount: 1 })]);
+    expect(await callJobStore(s.chatId, { action: "get_usage", telegramUserId: s.chatId }))
+      .toMatchObject({ usage: { dayCount: 1 } });
+  });
+
+  it("ignores a command addressed to a different bot before profile access or admission", async () => {
+    const s = await student(["Federalism"]);
+    expect(await s.post("/revise@OtherBot")).toMatchObject({ rejected: "invalid_revision_command" });
+    expect(s.actions).toHaveLength(0);
+    expect(s.jobs).toHaveLength(0);
+    expect(s.telegramMessages).toHaveLength(0);
+  });
+
+  it("never reads a profile or starts work for a mismatched sender or group", async () => {
+    const s = await student(["Federalism"]);
+    expect(await s.post("/revise", s.chatId + 1)).toMatchObject({ rejected: "invalid_revision_command" });
+    expect(await s.post("/revise", s.chatId, "group")).toMatchObject({ rejected: "private_chat_only" });
+    for (const text of ["/revise extra", "/revise@", "/revises"]) {
+      expect(await s.post(text)).toMatchObject({ rejected: "invalid_revision_command" });
+    }
+    expect(s.actions).toHaveLength(0);
+    expect(s.jobs).toHaveLength(0);
+  });
+
+  it("honors the existing daily quota instead of publishing a revision job", async () => {
+    const s = await student(["Federalism"]);
+    const { usage } = await callJobStore<{ usage: { dailyLimit: number } }>(s.chatId, {
+      action: "get_usage", telegramUserId: s.chatId,
+    });
+    expect(await callJobStore(s.chatId, { action: "begin", updateId: 100, chatId: s.chatId,
+      telegramUserId: s.chatId, messageId: 9, requestId: "seed-quota", question: "Practice quiz",
+      requestedQuizCount: usage.dailyLimit, createdAt: Date.now() })).toMatchObject({ action: "new" });
+    expect(await s.post("/revise")).toMatchObject({ rateLimited: true, rateLimitReason: "daily" });
+    expect(s.jobs).toHaveLength(0);
+  });
+
+  it("passes a normal doubt to admission unchanged without a revision lookup", async () => {
+    const s = await student(["Federalism"]);
+    const question = "What is a Money Bill?";
+    expect(await s.post(question)).toMatchObject({ queued: true });
+    expect(s.profileReaders).toHaveLength(0);
+    expect(s.actions.filter(a => a.action === "begin")).toEqual([expect.objectContaining({ question })]);
+    expect(s.jobs).toEqual([expect.objectContaining({ question })]);
+  });
+
+  it("does not publish when admission reports a burst limit", async () => {
+    const s = await student(["Federalism"], true);
+    expect(await s.post("/revise")).toMatchObject({ rateLimited: true, rateLimitReason: "burst" });
+    expect(s.jobs).toHaveLength(0);
+  });
+
+  it("delivers one ordinary native poll without changing the student's active Fatman mode", async () => {
+    const s = await student(["Battle of Plassey"]);
+    const botConnectionId = s.connectionId;
+    expect(await callJobStore(s.chatId, { action: "set_fatman_mode", active: true, botConnectionId }))
+      .toMatchObject({ active: true });
+    const item = { question: "When was the Battle of Plassey fought?", options: ["1757", "1764"],
+      correctOptionIds: [0], explanation: "The battle was fought in 1757." };
+    const generation = vi.spyOn(gemini, "generateGeminiAnswer").mockResolvedValue({ usage: [], packet: {
+      ...answerPacket, responseMode: "quiz", answerScope: "ssc_ga_gs", subject: "history", questionMode: "mcq",
+      examRelevance: "A", profileSignal: "neutral", difficulty: "easy", profileNote: "", quizItems: [item],
+      quizQuestion: item.question, quizOptions: item.options, quizCorrectOptionIds: item.correctOptionIds, quizExplanation: item.explanation,
+    } });
+    expect(await s.post("/revise")).toMatchObject({ queued: true });
+    expect(s.jobs).toEqual([expect.objectContaining({ fatmanModeSnapshot: false })]);
+    const message = { id: "revision-test-queue", attempts: 1, body: s.jobs[0], ack: vi.fn(), retry: vi.fn() };
+    const ctx = createExecutionContext();
+    await worker.queue({ messages: [message] } as unknown as Parameters<typeof worker.queue>[0], s.commandEnv, ctx);
+    await waitOnExecutionContext(ctx);
+    expect(generation.mock.calls.map(call => call[1])).toEqual(["1 MCQ on Battle of Plassey"]);
+    expect(generation.mock.calls[0][5]).toBeUndefined(); // no book context
+    expect(s.polls).toEqual([expect.objectContaining({ chat_id: s.chatId, type: "quiz", question: item.question,
+      correct_option_ids: [0], options: item.options.map(text => ({ text })) })]);
+    expect(message.ack).toHaveBeenCalledTimes(1);
+    expect(message.retry).not.toHaveBeenCalled();
+    expect(await callJobStore(s.chatId, { action: "get_fatman_mode", botConnectionId })).toMatchObject({ active: true });
+  });
+});
 
 describe("Phase 3 synthetic student journey", () => {
   afterEach(() => {

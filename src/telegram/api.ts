@@ -60,7 +60,7 @@ export function buildHelpMenuMarkup(): TelegramInlineKeyboardMarkup {
       { text: "Profile", callback_data: "help:profile" },
       { text: "Reset", callback_data: "help:reset" },
       { text: "Delete", callback_data: "help:delete" },
-    ]],
+    ], [{ text: "Revision", callback_data: "help:revision" }]],
   };
 }
 

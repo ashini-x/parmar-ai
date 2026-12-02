@@ -1,4 +1,4 @@
-export type HelpMenuAction = "exam" | "profile" | "reset" | "delete" | "reset_confirm" | "reset_cancel" | "delete_confirm" | "delete_cancel";
+export type HelpMenuAction = "exam" | "profile" | "revision" | "reset" | "delete" | "reset_confirm" | "reset_cancel" | "delete_confirm" | "delete_cancel";
 
 export const SSC_EXAM_OPTIONS = [
   { code: "cgl", label: "CGL", profileValue: "SSC CGL" },
@@ -15,6 +15,7 @@ export function parseHelpMenuAction(value: unknown): HelpMenuAction | null {
   const actions: Record<string, HelpMenuAction> = {
     "help:exam": "exam",
     "help:profile": "profile",
+    "help:revision": "revision",
     "help:reset": "reset",
     "help:delete": "delete",
     "help:reset:confirm": "reset_confirm",
@@ -22,7 +23,7 @@ export function parseHelpMenuAction(value: unknown): HelpMenuAction | null {
     "help:delete:confirm": "delete_confirm",
     "help:delete:cancel": "delete_cancel",
   };
-  return typeof value === "string" ? actions[value] ?? null : null;
+  return typeof value === "string" && Object.hasOwn(actions, value) ? actions[value] : null;
 }
 
 export function parseExamSelectionAction(value: unknown): ExamSelectionAction | null {
