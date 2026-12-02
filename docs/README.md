@@ -209,3 +209,5 @@ Tests: tsc passed, Worker 589/589, Node 70/70, scope 21/21, staging dry-run pass
 PR #423 (release policy) and #422 (canonical baseline) merged in order. The owner verified that the production main build uses `wrangler versions upload` (inactive artifact, not a live deployment); it is not a release blocker. Do not exercise production Version URLs. PR #424 now targets main; its Arena-only migrations leave the scheduler paused with no budget. Verify the dedicated deploy workflow and ledger after merge. No qualification or inference claimed.
 
 PR #433 merged the exact-ID dispatch helper. The guarded Arena deployment and login smoke passed; no Workflow binding, inference or Cron was enabled. See the [live receipt and next S1 gate](CONTINUATION.md).
+
+S1 control-only Workflow: Arena config binds `SIE_WORKFLOW` to `parmar-ai-arena-staging-sie`. Its inspection step closes only an admitted exact-ID cycle; a completed Workflow may return a failed cycle. It neither calls a provider nor qualifies a model. See [current runtime evidence](CONTINUATION.md).
