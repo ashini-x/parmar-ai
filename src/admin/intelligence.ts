@@ -2087,6 +2087,17 @@ html,body{background:#000}
 .response-tool{border-color:#292929;background:#0b0b0b}
 .response-tool:hover{background:#1a1a1a;color:#f2f2f2}
 
+
+/* Owner Intelligence transcript scroll lane — viewport-edge scrollbar.
+   Keep the scrollport full-width while constraining only its readable children. */
+.content{padding-right:0}
+.stage{width:100%;max-width:none}
+.conversation-heading{width:min(820px,calc(100% - 16px));margin-left:auto;margin-right:auto}
+.messages{width:100%;max-width:none}
+.messages>.message{width:min(820px,calc(100% - 16px));max-width:820px;margin-left:auto;margin-right:auto}
+.messages>.welcome{width:min(600px,calc(100% - 16px));max-width:600px;margin-left:auto;margin-right:auto}
+.messages>.loading,.messages>.error,.messages>.history-failure{width:min(820px,calc(100% - 16px));max-width:820px;margin-left:auto;margin-right:auto}
+
 </style>
 </head>
 <body>

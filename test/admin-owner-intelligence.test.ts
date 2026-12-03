@@ -556,6 +556,17 @@ describe("Owner Intelligence workspace and conversation persistence", () => {
     expect(html).toContain('id="messageInput" disabled rows="1" placeholder="Write a message…"');
     expect(html).not.toContain('maxlength="50000"');
     expect(html).toContain(".messages{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;overflow-anchor:none");
+
+    // The transcript scrollport must use the full main-pane width. Only the
+    // readable content lane stays centered and capped like ChatGPT's layout.
+    expect(html).toContain(".content{padding-right:0}");
+    expect(html).toContain(".stage{width:100%;max-width:none}");
+    expect(html).toContain(".conversation-heading{width:min(820px,calc(100% - 16px));margin-left:auto;margin-right:auto}");
+    expect(html).toContain(".messages{width:100%;max-width:none}");
+    expect(html).toContain(".messages>.message{width:min(820px,calc(100% - 16px));max-width:820px;margin-left:auto;margin-right:auto}");
+    expect(html).toContain(".messages>.welcome{width:min(600px,calc(100% - 16px));max-width:600px;margin-left:auto;margin-right:auto}");
+    expect(html).toContain(".messages>.loading,.messages>.error,.messages>.history-failure{width:min(820px,calc(100% - 16px));max-width:820px;margin-left:auto;margin-right:auto}");
+
     expect(html).toContain(".bottom-dock{flex:0 0 auto;width:min(820px,calc(100% - 44px));margin:0 auto;padding:4px 0 10px;background:transparent}");
     expect(html).toContain("background:#000;color:#ededed");
     expect(html).toContain(":root{background:#000;color:#ededed}");
