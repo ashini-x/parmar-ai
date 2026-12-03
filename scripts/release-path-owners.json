@@ -328,11 +328,14 @@
     "web": [
       "scripts/render-web-legal-dates.mjs",
       "web/404.html",
+      "web/contact.html",
       "web/demo-poster.webp",
       "web/demo.mp4",
       "web/founder.html",
       "web/index.html",
       "web/privacy.html",
+      "web/robots.txt",
+      "web/sitemap.xml",
       "web/terms.html",
       "web/why.html",
       "wrangler.web.jsonc"

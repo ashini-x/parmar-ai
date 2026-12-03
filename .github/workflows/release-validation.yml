@@ -213,8 +213,11 @@ jobs:
           terms_file="$(mktemp)"
           founder_file="$(mktemp)"
           why_file="$(mktemp)"
+          contact_file="$(mktemp)"
+          sitemap_file="$(mktemp)"
+          robots_file="$(mktemp)"
           not_found_file="$(mktemp)"
-          trap 'rm -f "$home_file" "$privacy_file" "$terms_file" "$founder_file" "$why_file" "$not_found_file"' EXIT
+          trap 'rm -f "$home_file" "$privacy_file" "$terms_file" "$founder_file" "$why_file" "$contact_file" "$sitemap_file" "$robots_file" "$not_found_file"' EXIT
 
           fetch_page() {
             local path="$1"
@@ -236,13 +239,18 @@ jobs:
             fi
           }
 
-          fetch_page "/" "$home_file" "Answers with evidence."
+          fetch_page "/" "$home_file" "Grounded AI learning, cited to the exact textbook page."
           fetch_page "/why" "$why_file" "Why BRɅIN"
           fetch_page "/privacy" "$privacy_file" "Privacy Policy"
           fetch_page "/terms" "$terms_file" "Terms of Service"
           fetch_page "/founder" "$founder_file" "Ashini Gogoi"
-          grep -Fq 'WORKED EXAMPLE / NOT A LIVE CUSTOMER RECORD' "$home_file" || { echo "::error::Homepage sample is not clearly labelled."; exit 1; }
-          grep -Fq 'BROWSER SPEECH SYNTHESIS' "$home_file" || { echo "::error::Browser voice preview disclosure is missing."; exit 1; }
+          fetch_page "/contact" "$contact_file" "founder@brvin.in"
+          fetch_page "/sitemap.xml" "$sitemap_file" "https://brvin.in/contact"
+          fetch_page "/robots.txt" "$robots_file" "Sitemap: https://brvin.in/sitemap.xml"
+          grep -Fq 'INTERACTIVE ARCHITECTURE DEMO · Sample Indian Polity Syllabus Source.' "$home_file" || { echo "::error::Homepage architecture sample label is missing."; exit 1; }
+          grep -Fq 'About the Company & Founder' "$home_file" || { echo "::error::Homepage company/founder section is missing."; exit 1; }
+          grep -Fq 'BRVIN TECHNOLOGIES' "$home_file" || { echo "::error::Homepage legal entity is missing."; exit 1; }
+          grep -Fq 'founder@brvin.in' "$contact_file" || { echo "::error::Contact page founder email is missing."; exit 1; }
           grep -Fq 'The answer was only one part of the problem.' "$why_file" || { echo "::error::Why page origin story is missing."; exit 1; }
           grep -Fq 'The opportunity is in the layer between knowledge and applications.' "$why_file" || { echo "::error::Why page market thesis is missing."; exit 1; }
           grep -Fq 'One knowledge layer. Different learning experiences.' "$why_file" || { echo "::error::Why page product model is missing."; exit 1; }
@@ -267,13 +275,43 @@ jobs:
             exit 1
           fi
 
-          # Verify every homepage navigation target exists and its anchor scrolls smoothly.
-          for expected in 'href="/why">Why BRɅIN</a>' 'href="#platform"' 'href="#demo"' 'href="#plans"' 'href="/founder">Founder</a>' 'href="/privacy"' 'href="mailto:partners@brvin.in"'; do
+          # Verify the EdTech navigation targets, section anchors and new contact route.
+          for expected in 'href="/why">Why BRɅIN</a>' 'href="#platform"' 'href="#products">Products</a>' 'href="#plans"' 'href="/founder">Founder</a>' 'href="/privacy"' 'href="/contact"'; do
             grep -Fq "$expected" "$home_file" || { echo "::error::Homepage navigation target missing: $expected"; exit 1; }
           done
-          for expected in 'id="platform"' 'id="demo"' 'id="plans"'; do
+          for expected in 'id="platform"' 'id="products"' 'id="plans"'; do
             grep -Fq "$expected" "$home_file" || { echo "::error::Homepage section target missing: $expected"; exit 1; }
           done
+          grep -Fq 'scroll-behavior:smooth' "$home_file" || { echo "::error::Smooth scrolling is not enabled."; exit 1; }
+          product_one="$(grep -nF 'परमार्थAI (ParmarthAI)' "$home_file" | head -n1 | cut -d: -f1)"
+          product_two="$(grep -nF 'BRɅIN Teachers' "$home_file" | head -n1 | cut -d: -f1)"
+          product_three="$(grep -nF 'BRɅIN Core' "$home_file" | head -n1 | cut -d: -f1)"
+          [[ -n "$product_one" && -n "$product_two" && -n "$product_three" && "$product_one" -lt "$product_two" && "$product_two" -lt "$product_three" ]] || {
+            echo "::error::Homepage product cards are not ordered ParmarthAI, BRɅIN Teachers, BRɅIN Core."
+            exit 1
+          }
+          for page_file in "$home_file" "$why_file" "$privacy_file" "$terms_file" "$founder_file" "$contact_file"; do
+            grep -Fq '<title>BRɅIN by BRVIN TECHNOLOGIES — AI EdTech & Page-Cited Study Infrastructure</title>' "$page_file" || {
+              echo "::error::AI EdTech SEO title missing from a public route."
+              exit 1
+            }
+            grep -Fq 'BRɅIN by BRVIN TECHNOLOGIES' "$page_file" || {
+              echo "::error::AI EdTech meta description missing from a public route."
+              exit 1
+            }
+            if grep -Eiq 'ElevenLabs|Voice demo|Voice AI powered by|BROWSER SPEECH SYNTHESIS' "$page_file"; then
+              echo "::error::Removed voice-demo/provider copy remains on a public route."
+              exit 1
+            fi
+          done
+          for route in '/' '/why' '/founder' '/privacy' '/terms' '/contact'; do
+            grep -Fq "https://brvin.in$route" "$sitemap_file" || {
+              echo "::error::Sitemap is missing $route."
+              exit 1
+            }
+          done
+          grep -Fq 'User-agent: *' "$robots_file" || { echo "::error::robots.txt is missing the user-agent rule."; exit 1; }
+          grep -Fq 'Allow: /' "$robots_file" || { echo "::error::robots.txt is not allowing indexing."; exit 1; }
           grep -Fq 'scroll-behavior:smooth' "$home_file" || { echo "::error::Smooth scrolling is not enabled."; exit 1; }
           for page_file in "$home_file" "$why_file" "$privacy_file" "$terms_file" "$founder_file"; do
             nav_count="$(grep -oF 'href="/founder">Founder</a>' "$page_file" | wc -l | tr -d '[:space:]')"
@@ -298,30 +336,34 @@ jobs:
           done
 
           # Verify the legal documents contain their substantive sections, not just a title shell.
-          for expected in 'Information processed' 'Voice and audio data' 'Retention and deletion' 'Privacy questions'; do
+          for expected in 'Information processed' 'Personal information concerning minors' 'Retention and deletion' 'Privacy questions'; do
             grep -Fq "$expected" "$privacy_file" || { echo "::error::Privacy page is missing: $expected"; exit 1; }
           done
           for expected in '18+ access only' 'Scope of the service' 'Acceptable use' 'Governing law'; do
             grep -Fq "$expected" "$terms_file" || { echo "::error::Terms page is missing: $expected"; exit 1; }
           done
 
-          # Verify the footer label, exact Business mailto, policy links and unchanged age notice.
+          # Verify the legal entity copyright, contact route and policy links on every page.
           check_footer() {
             local page_file="$1"
             for expected in \
-              'Voice AI powered by ElevenLabs (Integration in development)' \
-              'href="mailto:partners@brvin.in" rel="noopener noreferrer">Business</a>' \
+              '© 2026 BRVIN TECHNOLOGIES · AI EdTech & Knowledge Systems (BRɅIN & ParmarthAI) · Sivasagar, Assam, India · founder@brvin.in' \
+              'href="/contact">Contact</a>' \
               'href="/privacy">Privacy</a>' \
-              'href="/terms">Terms</a>' \
-              'BRɅIN platforms and voice interfaces are designed exclusively for adult professionals, researchers, and enterprise users aged 18 and older.'; do
+              'href="/terms">Terms</a>'; do
               grep -Fq "$expected" "$page_file" || { echo "::error::Footer check failed: $expected"; exit 1; }
             done
+            if grep -Eiq 'Voice AI powered by ElevenLabs|adult professionals, researchers, and enterprise users aged 18 and older' "$page_file"; then
+              echo "::error::Obsolete provider or broad footer eligibility disclaimer remains."
+              exit 1
+            fi
           }
           check_footer "$home_file"
           check_footer "$why_file"
           check_footer "$privacy_file"
           check_footer "$terms_file"
           check_footer "$founder_file"
+          check_footer "$contact_file"
 
           # Unknown routes must return the custom page with an actual HTTP 404.
           unknown_path="/__brvin_not_found_check_${GITHUB_SHA}__"
@@ -336,7 +378,9 @@ jobs:
             'The route you requested does not exist in our index or has been moved.' \
             'href="/why">Why BRɅIN</a>' \
             'href="/#platform"' \
+            'href="/#products">Products</a>' \
             'href="/founder">Founder</a>' \
+            'href="/contact">Contact</a>' \
             'href="https://telegram.me/parmarthbot" target="_blank" rel="noopener noreferrer"' \
             'href="mailto:partners@brvin.in"'; do
             grep -Fq "$expected" "$not_found_file" || { echo "::error::Custom 404 page is missing: $expected"; exit 1; }
@@ -347,7 +391,7 @@ jobs:
             echo "::error::Expected exactly one Founder link on the 404 page; found $nav_count."
             exit 1
           fi
-          echo "Verified navigation anchors, founder page, legal pages, footer links and custom HTTP 404 response."
+          echo "Verified EdTech navigation, product ordering, founder/contact routes, SEO metadata, sitemap, robots, legal pages, footer links and custom HTTP 404 response."
 
 
   deploy-production:
