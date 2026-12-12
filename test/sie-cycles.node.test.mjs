@@ -130,3 +130,26 @@ it('recovers a claimed cycle and ambiguous creation without replacing the instan
     expect(calls).toBe(2);
   } finally {sql.close();}
 });
+
+import { inspectCycleGate } from '../src/sie/store';
+
+it('persists control-only outcomes for the exact admitted instance and replays them', async () => {
+  const sql = new DatabaseSync(':memory:');
+  try {
+    for (const file of ['0002_sie_cycles','0003_sie_budget_reservations']) sql.exec(readFileSync(`migrations/arena-staging/${file}.sql`,'utf8'));
+    const db = {prepare:q=>({bind:(...args)=>({first:()=>sql.prepare(q).get(...args),run:()=>({meta:sql.prepare(q).run(...args)})})})};
+    const run = (key, now=2) => inspectCycleGate(db,'manual-'+key,now);
+    const claim = key => claimCycle(db,'manual',key,1);
+    await expect(run('missing')).rejects.toThrow('No terminal admitted');
+    sql.exec('UPDATE sie_control SET paused=0');
+    await claim('denied'); expect((await run('denied')).state).toBe('failed');
+    sql.exec('INSERT INTO sie_budget_policy VALUES(1,10,10,10,10,1,1,1,1)');
+    await claim('paused'); sql.exec('UPDATE sie_control SET paused=1');
+    expect((await run('paused')).state).toBe('failed'); sql.exec('UPDATE sie_control SET paused=0');
+    await claim('expired'); expect((await run('expired',900001)).state).toBe('expired');
+    await claim('inspection'); const receipt = await run('inspection');
+    expect(receipt).toEqual({cycleId:'manual-inspection',state:'completed',mode:'control_only',providerCalls:0});
+    expect(await run('inspection',900001)).toEqual(receipt);
+    expect(sql.prepare('SELECT count(*) AS n FROM sie_inference_reservations').get().n).toBe(0);
+  } finally {sql.close();}
+});

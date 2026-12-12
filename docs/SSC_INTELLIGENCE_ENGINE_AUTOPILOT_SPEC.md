@@ -741,3 +741,5 @@ Recovery uses an exact-account D1 preflight before migrations. A validation-only
 [Manual dispatch 46125995422](https://github.com/ashini-x/parmar-ai/actions/runs/46125995422) passed on main: dedicated D1 preflight only, zero rows changed, deploy skipped. Manual preflight is time-bounded; never use it as deployment acceptance.
 
 PR #433 merged the exact-ID dispatch helper. The guarded Arena deployment and login smoke passed; no Workflow binding, inference or Cron was enabled. See the [live receipt and next S1 gate](CONTINUATION.md).
+
+S1 control-only Workflow: Arena config binds `SIE_WORKFLOW` to `parmar-ai-arena-staging-sie`. Its inspection step closes only an admitted exact-ID cycle; a completed Workflow may return a failed cycle. It neither calls a provider nor qualifies a model. See [current runtime evidence](CONTINUATION.md).

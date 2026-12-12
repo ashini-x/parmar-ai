@@ -1,7 +1,8 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "parmar-ai-arena-staging",
-  "main": "src/index.ts",
+  "main": "src/arena-staging.ts",
+  "workflows": [{"binding":"SIE_WORKFLOW","name":"parmar-ai-arena-staging-sie","class_name":"SieAutopilotWorkflow"}],
   "compatibility_date": "2026-10-05",
   "workers_dev": true,
   "triggers": { "crons": [] },
@@ -23,6 +24,7 @@
     }
   },
   "vars": {
+    "SIE_SCOPE": "arena-staging",
     "APP_VERSION": "arena-staging-1",
     "ENVIRONMENT": "staging",
     "GCP_PROJECT_ID": "project-90db7be4-619f-4ed7-89b",
