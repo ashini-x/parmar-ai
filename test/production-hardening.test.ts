@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildUserPrompt, isLikelyMcqTopicReply, isMcqRequest, normalizeAnswer, normalizeSscTakeaway, parseRequestedMcqCount, readVertexGeminiStream, requiresFreshData, requiresMcqTopicClarification, sanitizeAnswerPacket, type PartialAnswerHandler } from "../src/ai/gemini";
+import { buildUserPrompt, isLikelyMcqTopicReply, isMcqRequest, normalizeAnswer, normalizeSscTakeaway, parseRequestedMcqCount, readVertexGeminiStream, requiresFreshData, requiresMcqTopicClarification, sanitizeAnswerPacket, SYSTEM_INSTRUCTION, type PartialAnswerHandler } from "../src/ai/gemini";
 import { getAnalyticsConfig } from "../src/analytics/db";
 import { getConfig } from "../src/config/env";
 import { isJobLeaseOwned, isValidAnswerPacket, type JobRecord } from "../src/core/job-store";
@@ -28,6 +28,11 @@ const validPacket = {
 } as const;
 
 describe("production hardening", () => {
+  it("uses the exact परमार्थAI spelling in shared student-facing generation instructions", () => {
+    expect(SYSTEM_INSTRUCTION).toContain('use the exact product spelling "परमार्थAI"');
+    expect(SYSTEM_INSTRUCTION).toContain("Fatman book-mode answers");
+  });
+
   it("adds language-matched Version 1 feedback rules only to the usual SSC-mode prompt", () => {
     const context = {
       profile: { version: 2, targetExam: "SSC (not specified)", recentTopics: [], recentSubjects: [], attentionTopics: [], revisionQueue: [], learningSignals: [], questionCount: 0, lastUpdatedAt: 0 },
