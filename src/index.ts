@@ -96,6 +96,7 @@ import { LEGACY_TELEGRAM_BOT_CONNECTION_ID, findTelegramBotByWebhookSecret, getA
 const QUEUE_MAX_RETRIES = 10;
 const STATUS_TEXT = "Thinking…";
 const BOT_BRAND_NAME = "परमार्थAI";
+const START_WELCOME_TEXT = `**${BOT_BRAND_NAME}** by BRɅIN\n\nYour SSC General Awareness / General Studies study companion.\nSend your first SSC doubt to get started. 📚`;
 import { HELP_VOICE_URL, PARMAR_SIR_VOICE_URL, START_WELCOME_VOICE_URL } from "./telegram/voice-assets";
 const RATE_LIMIT_TEXT = "Abhi ek saath kaafi doubts aa rahe hain. Thoda gap dekar phir doubt bhejna 🙂";
 const DAILY_LIMIT_TEXT = "Aaj ke liye tumhara 10/10 daily question limit complete ho gaya hai. Yeh limit har din raat 12:00 AM (midnight, India Standard Time) par reset hoti hai. Uske baad phir questions bhejna 🙌";
@@ -1018,22 +1019,16 @@ async function handleTelegramWebhook(request: Request, env: Env, requestId: stri
       webhookAuthenticationMs: Date.now() - webhookStartedAt,
     });
 
-    /*
-     * Text-only welcome is intentionally disabled. /start now sends only the
-     * prerecorded voice note, without posting the old "So Hello Everyone…"
-     * text message.
-     *
-     * const welcomeStartedAt = Date.now();
-     * await bestEffortTelegram("start", () =>
-     *   sendTelegramMessageWithToken(bot.token, chatId, buildStartText()),
-     * );
-     */
-
-    // Send the prerecorded voice note as the sole /start welcome response.
-    // Background delivery keeps the webhook acknowledgement fast.
-    ctx.waitUntil(bestEffortTelegram("start_voice", () =>
-      sendTelegramVoiceWithPrivacyFallback(bot.token, chatId, START_WELCOME_VOICE_URL, "start"),
-    ));
+    // Show the exact product spelling in Telegram text, then preserve the
+    // existing silent voice greeting. Both deliveries stay off the webhook path.
+    ctx.waitUntil((async () => {
+      await bestEffortTelegram("start_text", () =>
+        sendTelegramMessageWithToken(bot.token, chatId, START_WELCOME_TEXT),
+      );
+      await bestEffortTelegram("start_voice", () =>
+        sendTelegramVoiceWithPrivacyFallback(bot.token, chatId, START_WELCOME_VOICE_URL, "start"),
+      );
+    })());
 
     // Analytics are still recorded, but only after the welcome has been sent.
     queueAnalytics(ctx, "user_seen", () => recordUserSeen(env, analyticsUser));

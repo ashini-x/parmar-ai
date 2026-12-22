@@ -67,6 +67,17 @@ const answerPacket = {
 describe("personalized revision webhook", () => {
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
+  it("shows the exact परमार्थAI name in the Telegram /start welcome and keeps the voice greeting", async () => {
+    const s = await student([]);
+    expect(await s.post("/start")).toMatchObject({ ok: true });
+    const welcome = s.telegramMessages.find(message => message.text.includes("परमार्थAI"));
+    expect(welcome).toBeDefined();
+    expect(welcome?.text).toContain("SSC General Awareness / General Studies");
+    expect(s.telegramVoices).toHaveLength(1);
+    expect(s.telegramVoices[0].voice).toContain("telegram-welcome-20261123.ogg");
+    expect(s.jobs).toHaveLength(0);
+  });
+
   // Overlay revision topics on the stored profile; use real DO admission
   // and dedupe except when simulating an explicit burst denial.
   async function student(revisionQueue: string[], burstLimited = false) {
@@ -76,6 +87,7 @@ describe("personalized revision webhook", () => {
     const jobs: QuestionJob[] = [];
     const polls: Record<string, unknown>[] = [];
     const telegramMessages: Array<{ chat_id: number; text: string }> = [];
+    const telegramVoices: Array<{ chat_id: number; voice: string }> = [];
     vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(input instanceof Request ? input.url : String(input));
       if (url.origin !== "https://api.telegram.org") throw new Error("Unexpected external service");
@@ -84,6 +96,7 @@ describe("personalized revision webhook", () => {
         return Response.json({ ok: true, result: { message_id: 78, poll: { id: `poll-${chatId}` } } });
       }
       if (url.pathname.endsWith("/sendMessage")) telegramMessages.push(JSON.parse(String(init?.body)));
+      if (url.pathname.endsWith("/sendVoice")) telegramVoices.push(JSON.parse(String(init?.body)));
       return Response.json({ ok: true, result: { message_id: 77 } });
     });
     const commandEnv = Object.assign({}, testEnv, {
@@ -120,7 +133,7 @@ describe("personalized revision webhook", () => {
       expect(response.status).toBe(expectedStatus);
       return response.json();
     }
-    return { chatId, connectionId, post, actions, jobs, profileReaders, telegramMessages, polls, commandEnv };
+    return { chatId, connectionId, post, actions, jobs, profileReaders, telegramMessages, telegramVoices, polls, commandEnv };
   }
 
   it.each(["/revise", "/revise@RevisionBot"])("admits %s as one quiz on the owner's first valid topic", async command => {

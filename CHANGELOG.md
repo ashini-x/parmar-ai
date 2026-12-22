@@ -1,3 +1,9 @@
+## 2026-12-22 IST: Visible Telegram परमार्थAI branding
+
+- The Telegram `/start` welcome now includes a visible text greeting that spells the product name exactly `परमार्थAI` by BRɅIN before the existing silent voice greeting.
+- The usual SSC-mode prompt now explicitly requires the exact Devanagari product spelling whenever the bot names itself in a student-facing answer.
+- Added regression coverage for the visible `/start` name, retention of the voice greeting, and the standard-mode brand spelling. Fatman prompts, retrieval and answer handling are unchanged.
+
 ## 2026-12-22 IST: Usual SSC mode — Version 1 feedback and language matching
 
 - Added a usual-SSC-mode response policy requiring the bot to match the language/register of the student's current message for answers, identity questions, quiz clarification and unsupported-request notices.
