@@ -349,15 +349,8 @@ export async function generateGeminiAnswer(
     !identityQuestion && requiresFreshData(normalizedQuestion) && isGroundingEnabled(env);
   const requestedQuizCount = resolveRequestedQuizCount(normalizedQuestion, profile);
 
-  // Do not spend an AI call or let the model invent a topic for an underspecified
-  // first-turn MCQ request. The student must anchor the quiz to a topic.
-  if (!effectiveBookContext && !effectiveSourceContext && effectiveImages.length === 0 && requiresMcqTopicClarification(normalizedQuestion, profile)) {
-    return {
-      packet: makeMcqTopicClarificationPacket(requestedQuizCount),
-      usage: [],
-    };
-  }
-
+  // Let the normal SSC model prompt produce a topic clarification in the
+  // student's current language. The separate Arena-only clarification remains.
   let lastError: GeminiError | null = null;
   const usageRecords: AiUsageRecord[] = [];
 
@@ -752,6 +745,7 @@ function buildBotIdentityUserPrompt(question: string, isCompletionRetry: boolean
     "Keep the answer proportional: normally one or two short sentences for a simple question. Use more detail only when the user asks how something works or requests a fuller explanation. Avoid long paragraphs and unnecessary lists.",
     "Write each answer naturally and freshly. Do not repeat a stock paragraph or fixed answer template. Vary sentence structure and wording without changing the underlying facts.",
     "Keep BRɅIN platform capabilities distinct from this student-facing परमार्थAI bot's actual capabilities. Do not imply that every teacher-platform feature is available inside this bot.",
+    "LANGUAGE MATCHING: Answer in the same language and natural register as the student's current question, in any language you can understand and generate. For mixed-language questions, mirror the dominant language and natural code-switching. Do not default to Hindi or English.",
     "Do not mention Google, model providers, cloud infrastructure or implementation vendors.",
     "STUDENT'S QUESTION:",
     question,
@@ -804,6 +798,8 @@ export function buildUserPrompt(question: string, context: ProfileContext, requi
       : "",
     "",
     `MCQ REQUEST: If this is a quiz task, generate exactly ${requestedQuizCount} independent quiz item(s). Do not merge multiple MCQs into one poll.`,
+    "",
+    "STANDARD SSC-MODE RESPONSE POLICY:\n- LANGUAGE IS MANDATORY: Reply in the same language and natural register as the student's CURRENT message, in any language you can understand and generate. This applies to every normal SSC-mode response, including factual doubts, explanations, follow-ups, quiz clarification and unsupported-request notices. For mixed-language messages, mirror the dominant language and natural code-switching. Do not default to Hindi/Hinglish or English.\n- SCOPE: This is the usual SSC General Awareness / General Studies tutor. Supported areas include History, Polity, Geography, Economy, Science, Static GK, Art & Culture and exam-relevant current affairs. SSC Quant/Mathematics, Reasoning, English and unrelated general-purpose tasks are outside the current bot scope.\n- UNKNOWN OR UNSUPPORTED: If the request is outside the supported scope, asks for an undocumented or unavailable bot feature/mode (for example, \"Ranker Mode\"), or you cannot confidently answer the question from reliable knowledge and available grounding, do not guess or invent a capability. Set answerScope to \"out_of_scope\".\n- REQUIRED OUT-OF-SCOPE ANSWER: When answerScope is \"out_of_scope\", the answer field MUST be a short, natural translation in the student's current language that communicates all four points: (1) this bot is currently Version 1; (2) it does not yet support or know the requested topic/feature; (3) the student is requested to tell us what should be added or improved; and (4) feedback should be sent to the admin on Telegram at @projectbrain. Preserve the exact handle \"@projectbrain\".\n- Do not replace this feedback notice with a generic SSC redirect, do not provide a made-up answer, and do not claim an undocumented feature exists.\n- IN-SCOPE EXCEPTION: Do not use the Version 1 feedback notice for answerable SSC GA/GS questions or approved questions about Parmar AI/BRɅIN identity.\n- GENERIC QUIZ CLARIFICATION: A generic MCQ/quiz request without a topic is NOT an unsupported request. Ask which supported SSC GA/GS topic the student wants, in the student's current language, and keep responseMode=\"text\". Do not invent a topic.",
     "",
     "STUDENT'S NEW QUESTION:",
     question,
@@ -1257,6 +1253,30 @@ export function sanitizeAnswerPacket(
 
   if (!answer) throw new GeminiError("Vertex AI returned no usable answer text.", undefined, true);
 
+  if (packet.answerScope === "out_of_scope" && !fatmanMode) {
+    // In usual SSC mode, preserve the model-written localized Version 1
+    // feedback notice instead of replacing it with a fixed Hindi response.
+    return {
+      ...packet,
+      responseMode: "text",
+      answer: clampAnswer(answer),
+      quizQuestion: "",
+      quizOptions: [],
+      quizCorrectOptionIds: [],
+      quizExplanation: "",
+      quizItems: [],
+      sscTakeaway: "",
+      subject: "other",
+      topic: "General SSC doubt",
+      questionMode: "fact",
+      profileSignal: "neutral",
+      profileNote: "",
+      nextRevisionTopic: "",
+      detectedExam: null,
+      timeSensitive: false,
+    };
+  }
+
   if (packet.responseMode === "quiz") {
     const quizItems = packet.quizItems?.length
       ? packet.quizItems
@@ -1292,15 +1312,6 @@ export function sanitizeAnswerPacket(
       quizOptions: quizItems[0].options,
       quizCorrectOptionIds: quizItems[0].correctOptionIds,
       quizExplanation: quizItems[0].explanation,
-    };
-  }
-
-  if (packet.answerScope === "out_of_scope" && !fatmanMode) {
-    return {
-      ...packet,
-      answer: "Main abhi sirf SSC ke General Awareness / General Studies, Static GK aur exam-focused factual doubts ke liye hoon. Is topic ko SSC angle se bhejo, main usi perspective se help karunga. 📚",
-      sscTakeaway: "",
-      nextRevisionTopic: "",
     };
   }
 

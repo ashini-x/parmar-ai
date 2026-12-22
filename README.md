@@ -29,7 +29,7 @@ The v2.8.0 quiz system is a first-class Telegram-native interaction:
 
 - polity ka ek MCQ can produce one native Telegram quiz.
 - polity ke 5 MCQs can produce **five independent native quizzes**, not one merged poll.
-- A generic mcq or quiz request with no usable topic does **not** cause Parmar to invent a topic. The student is asked to choose one.
+- A generic mcq or quiz request with no usable topic does **not** cause Parmar to invent a topic. The model asks the student to choose one in the language of the current message.
 - Topic clarification remembers the requested quantity, so a follow-up such as polity can continue the original 5 MCQs request.
 - Each quiz has its own Telegram poll/session correlation.
 - Quiz answers are persisted for later reasoning and follow-up context.

@@ -70,6 +70,14 @@ The answer pipeline uses the recent context to resolve short follow-ups such as:
 
 Explicit confusion and weakness wording is treated differently from ordinary factual questions so the personalization system does not manufacture false signals.
 
+## Usual SSC mode: language and unsupported requests
+
+The usual SSC mode matches every model-generated reply to the language and natural register of the student's current message, including bot-identity answers, explanations, follow-ups, quiz clarifications and unsupported-request notices. It supports any language the selected model can understand and generate. Mixed-language messages use the dominant language and natural code-switching.
+
+Unsupported topics outside SSC GA/GS (including SSC Quant/Mathematics), undocumented/unavailable features such as a requested "Ranker Mode", and questions the model cannot confidently answer are classified as `answerScope="out_of_scope"`. The model must not guess. Its short notice says that Parmar AI is currently Version 1, that the requested topic or feature is not yet supported/known, asks the student to share what should be added or improved, and directs the student to send feedback to the Telegram admin `@projectbrain`. The feedback notice is generated in the student's current language. Supported SSC questions and approved bot-identity questions remain normal answers.
+
+Generic quiz requests without a topic are not unsupported. The usual student path asks the model to request a topic in the student's language, without inventing a quiz topic. This keeps the clarification language-matched rather than using the former fixed Hindi-only packet.
+
 ## Response mode
 
 The model decides the presentation mode semantically. Ordinary open-ended doubts remain text responses. A genuine student-supplied MCQ, an explicit request to be tested, a request to generate an MCQ, or a clearly ongoing MCQ task produces responseMode=quiz and a Telegram-ready question, options, correct option ID and compact explanation.

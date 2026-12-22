@@ -1,3 +1,11 @@
+## 2026-12-22 IST: Usual SSC mode — Version 1 feedback and language matching
+
+- Added a usual-SSC-mode response policy requiring the bot to match the language/register of the student's current message for answers, identity questions, quiz clarification and unsupported-request notices.
+- Unsupported SSC Quant/Mathematics, undocumented features such as Ranker Mode, unrelated requests, and questions the bot cannot confidently answer now receive a localized Version 1 feedback notice asking students what should be added or improved and directing them to Telegram admin `@projectbrain`.
+- The normal-mode sanitizer preserves the localized notice, clears quiz/takeaway/profile side-effects, and prevents an unsupported answer from being delivered as a native quiz.
+- Generic quiz requests without a topic are now clarified through the standard language-aware model prompt instead of a fixed Hindi-only packet.
+- Fatman prompts, retrieval, citations, mode handling and its sanitizer path are unchanged. The feature is limited to the usual SSC-mode prompt and its non-Fatman answer-sanitizer branch.
+
 ## 2026-11-20 IST: Owner response metadata date/time and mobile single-row layout
 
 - The first pill now displays the requested month/day/time format, e.g. `Completed · Nov 20, 06:04 AM`, using the persisted creation timestamp formatted for `Asia/Kolkata`; the year and visible timezone suffix remain omitted.
