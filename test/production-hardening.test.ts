@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isLikelyMcqTopicReply, isMcqRequest, normalizeAnswer, normalizeSscTakeaway, parseRequestedMcqCount, readVertexGeminiStream, requiresFreshData, requiresMcqTopicClarification, type PartialAnswerHandler } from "../src/ai/gemini";
+import { isLikelyMcqTopicReply, isMcqRequest, normalizeAnswer, normalizeSscTakeaway, parseRequestedMcqCount, readVertexGeminiStream, requiresFreshData, requiresMcqTopicClarification, sanitizeAnswerPacket, SYSTEM_INSTRUCTION, type PartialAnswerHandler } from "../src/ai/gemini";
 import { getAnalyticsConfig } from "../src/analytics/db";
 import { getConfig } from "../src/config/env";
 import { isJobLeaseOwned, isValidAnswerPacket, type JobRecord } from "../src/core/job-store";
@@ -28,6 +28,83 @@ const validPacket = {
 } as const;
 
 describe("production hardening", () => {
+  it("requires language-matched Version 1 feedback for unsupported or unknown requests", () => {
+    expect(SYSTEM_INSTRUCTION).toContain("any language the model can understand and generate");
+    expect(SYSTEM_INSTRUCTION).toContain('Ranker Mode');
+    expect(SYSTEM_INSTRUCTION).toContain("@projectbrain");
+    expect(SYSTEM_INSTRUCTION).toContain("current message");
+    expect(SYSTEM_INSTRUCTION).toContain('Set answerScope to "out_of_scope"');
+  });
+
+  it("preserves the model-localized Version 1 notice and normalizes an unsupported quiz to text", () => {
+    const localizedNotice = "Ce bot est actuellement en version 1. Dites-nous ce qu'il faudrait ajouter ou améliorer, puis envoyez vos commentaires à l'administrateur Telegram @projectbrain.";
+    const unsupported = sanitizeAnswerPacket({
+      ...validPacket,
+      answer: localizedNotice,
+      responseMode: "quiz",
+      answerScope: "out_of_scope",
+      quizQuestion: "Question",
+      quizOptions: ["A", "B"],
+      quizCorrectOptionIds: [0],
+      quizExplanation: "Explanation",
+      quizItems: [{ question: "Question", options: ["A", "B"], correctOptionIds: [0], explanation: "Explanation" }],
+      sscTakeaway: "This must not appear.",
+    } as any, false, false, "Active le mode Ranker.", {
+      profile: { version: 2, targetExam: "SSC (not specified)", recentTopics: [], recentSubjects: [], attentionTopics: [], revisionQueue: [], learningSignals: [], questionCount: 0, lastUpdatedAt: 0 },
+      recentTopicHint: "",
+      attentionTopicHint: "",
+      revisionHint: "",
+      recentConversation: [],
+    } as any, 1);
+
+    expect(unsupported.answer).toBe(localizedNotice);
+    expect(unsupported.answerScope).toBe("out_of_scope");
+    expect(unsupported.responseMode).toBe("text");
+    expect(unsupported.quizItems).toEqual([]);
+    expect(unsupported.sscTakeaway).toBe("");
+    expect(unsupported.profileSignal).toBe("neutral");
+    expect(unsupported.nextRevisionTopic).toBe("");
+  });
+
+  it("keeps unsupported/no-evidence Fatman responses in out-of-scope instead of coercing them to SSC support", () => {
+    const localizedNotice = "Ce bot est actuellement en version 1. Envoyez vos suggestions à l'administrateur Telegram @projectbrain.";
+    const unsupported = sanitizeAnswerPacket({
+      ...validPacket,
+      answer: localizedNotice,
+      answerScope: "out_of_scope",
+      sscTakeaway: "Must be removed.",
+    } as any, false, false, "Explique ce mode non disponible.", {
+      profile: { version: 2, targetExam: "SSC (not specified)", recentTopics: [], recentSubjects: [], attentionTopics: [], revisionQueue: [], learningSignals: [], questionCount: 0, lastUpdatedAt: 0 },
+      recentTopicHint: "",
+      attentionTopicHint: "",
+      revisionHint: "",
+      recentConversation: [],
+    } as any, 1, true);
+
+    expect(unsupported.answer).toBe(localizedNotice);
+    expect(unsupported.answerScope).toBe("out_of_scope");
+    expect(unsupported.responseMode).toBe("text");
+    expect(unsupported.sscTakeaway).toBe("");
+  });
+
+  it("keeps supported Fatman book answers as SSC support", () => {
+    const supported = sanitizeAnswerPacket({
+      ...validPacket,
+      answer: "The retrieved page explains the requested SSC concept.",
+      answerScope: "ssc_ga_gs",
+    } as any, false, false, "Explain this page.", {
+      profile: { version: 2, targetExam: "SSC (not specified)", recentTopics: [], recentSubjects: [], attentionTopics: [], revisionQueue: [], learningSignals: [], questionCount: 0, lastUpdatedAt: 0 },
+      recentTopicHint: "",
+      attentionTopicHint: "",
+      revisionHint: "",
+      recentConversation: [],
+    } as any, 1, true);
+
+    expect(supported.answerScope).toBe("ssc_support");
+    expect(supported.responseMode).toBe("text");
+    expect(supported.answer).toContain("retrieved page");
+  });
+
   it("strips all model-generated SSC Focus labels so the app adds only one", () => {
     const content = "Tincture of iodine contains iodine as the solute and alcohol as the solvent.";
     expect([

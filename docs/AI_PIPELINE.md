@@ -70,6 +70,14 @@ The answer pipeline uses the recent context to resolve short follow-ups such as:
 
 Explicit confusion and weakness wording is treated differently from ordinary factual questions so the personalization system does not manufacture false signals.
 
+## Unsupported requests, uncertainty and language matching
+
+Parmar AI must automatically match the language and natural register of the student's current message for every response, including answers, quizzes, clarifications, unsupported-feature notices and source abstentions. This is not limited to English, Hindi/Hinglish or Assamese; use any language the selected model can understand and generate. For mixed-language messages, mirror the dominant language and natural code-switching. Do not default to the bot's existing Hindi/English copy or Telegram's UI language.
+
+If a request is outside the supported SSC GA/GS scope, asks for a feature/mode/command that is not explicitly documented as available in this student Telegram bot (including an undocumented request such as "Ranker Mode"), or cannot be answered confidently from reliable knowledge or permitted source evidence, the model must not guess. It sets `answerScope="out_of_scope"` and returns a short, naturally translated Version 1 feedback notice. The notice says the bot is currently Version 1, identifies that the requested topic/feature is not supported or known yet, asks the student to share what should be added or improved, and directs them to send feedback to the Telegram admin **@projectbrain**. The handle remains exactly `@projectbrain`.
+
+The shared answer sanitizer preserves that model-written localized notice, removes quiz/takeaway/profile side effects from unsupported answers, and normalizes any unsupported quiz classification to text. This also applies in Fatman Mode: an explicit unsupported/no-evidence classification remains `out_of_scope` rather than being overwritten as `ssc_support`. Unsupported Fatman responses do not receive citations for unrelated retrieved pages. When there is no matching book evidence but the SSC question is otherwise answerable, the model includes a concise source-availability note in the student's language. Supported Fatman answers continue to use text mode and are classified as SSC support. Approved Parmar/BRɅIN identity questions remain in scope.
+
 ## Response mode
 
 The model decides the presentation mode semantically. Ordinary open-ended doubts remain text responses. A genuine student-supplied MCQ, an explicit request to be tested, a request to generate an MCQ, or a clearly ongoing MCQ task produces responseMode=quiz and a Telegram-ready question, options, correct option ID and compact explanation.

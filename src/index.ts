@@ -1951,11 +1951,11 @@ async function handleQuestionBatch(batch: MessageBatch<QuestionJob>, env: Env, c
               geminiGenerationMs = Math.round((performance.now() - geminiStartedAt) * 100) / 100;
             }
             packet = generation.packet;
-            const citations = formatFatmanCitations(bookContext.passages, job.question, packet.answer);
-            packet.answer = appendFatmanCitations(packet.answer, citations);
-            if (!bookContext.passages.length && !bookContext.pageImages.length) {
-              packet.answer = packet.answer.trim() +
-                "\n\n📖 Fatman source note: I couldn't find a matching book passage inside Fatman for this question.";
+            // Unsupported/no-evidence notices must remain localized and must
+            // not receive citations for passages that did not answer the query.
+            if (packet.answerScope !== "out_of_scope") {
+              const citations = formatFatmanCitations(bookContext.passages, job.question, packet.answer);
+              packet.answer = appendFatmanCitations(packet.answer, citations);
             }
             // Fatman questions feed the same student learning profile as normal mode.
             // Preserve the model's explicit confusion/weakness signal for profile QA.

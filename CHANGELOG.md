@@ -1,3 +1,12 @@
+## 2026-12-22 IST: Student Telegram Version 1 feedback and universal language matching
+
+- Updated the student-facing SSC scope policy: unsupported topics, undocumented modes/features (including Ranker Mode), and questions the bot cannot confidently answer are classified as `out_of_scope` rather than guessed.
+- The out-of-scope reply now tells the student that the bot is Version 1, asks what should be added or improved, and directs feedback to Telegram admin `@projectbrain`. The notice is generated in the language/register of the student's current message.
+- Expanded automatic language matching to any language the selected model can understand and generate, including mixed-language messages, across answers, quizzes, clarifications and unsupported/source-abstention replies.
+- Preserved the localized response in the shared Gemini/FreeModel sanitizer, normalized unsupported quiz payloads to text, and retained explicit out-of-scope status in Fatman Mode when book evidence is insufficient.
+- Removed the fixed English Fatman no-match note; the model now provides source-availability wording in the student's language, and unsupported answers do not receive citations for unrelated passages.
+- Added regression coverage for localized notices, unsupported Ranker Mode, Fatman classification, and FreeModel sanitizer parity. This commit changes source and documentation only; it does not deploy a Worker or change production configuration.
+
 ## 2026-11-20 IST: Owner response metadata date/time and mobile single-row layout
 
 - The first pill now displays the requested month/day/time format, e.g. `Completed · Nov 20, 06:04 AM`, using the persisted creation timestamp formatted for `Asia/Kolkata`; the year and visible timezone suffix remain omitted.

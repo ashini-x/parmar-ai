@@ -464,10 +464,14 @@ describe("FreeModel Model Arena adapter", () => {
     expect(getFreeModelCooldownStateForTests().size).toBe(0);
   });
 
-  it("keeps out-of-scope normalization in the shared sanitizer", async () => {
+  it("preserves the Version 1 feedback notice through the shared FreeModel sanitizer", async () => {
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
       if (String(input).endsWith("/models")) return catalog([modelA]);
-      return completion(modelA.id, answerPacket({ answerScope: "out_of_scope", sscTakeaway: "" }));
+      return completion(modelA.id, answerPacket({
+        answer: "This bot is currently Version 1. Please tell us what should be added or improved and send your feedback to the admin on Telegram at @projectbrain.",
+        answerScope: "out_of_scope",
+        sscTakeaway: "",
+      }));
     }));
 
     const result = await generateFreeModelAnswer(baseEnv, {
@@ -478,8 +482,10 @@ describe("FreeModel Model Arena adapter", () => {
       targetModel: modelA.id,
     });
 
-    expect(result.packet.answer).toContain("sirf SSC");
+    expect(result.packet.answer).toContain("Version 1");
+    expect(result.packet.answer).toContain("@projectbrain");
     expect(result.packet.answerScope).toBe("out_of_scope");
+    expect(result.packet.sscTakeaway).toBe("");
   });
 });
 
