@@ -62,6 +62,8 @@ describe("production hardening", () => {
     } as any;
     expect(buildUserPrompt("Who are you?", context, false, false, 1))
       .toContain("same language and natural register as the student's current question");
+    expect(buildUserPrompt("Who are you?", context, false, false, 1))
+      .toContain('always display the exact spelling "परमार्थAI"');
     const spanishPrompt = buildUserPrompt("¿Quién eres?", context, false, false, 1);
     expect(spanishPrompt).toContain("in any language you can understand and generate");
     expect(spanishPrompt).toContain("approved questions about परमार्थAI/BRɅIN identity");
