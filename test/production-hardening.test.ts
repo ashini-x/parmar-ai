@@ -35,6 +35,7 @@ describe("production hardening", () => {
     } as any;
     const prompt = buildUserPrompt("Activate Ranker Mode", context, false, false, 1);
     expect(prompt).toContain("STANDARD SSC-MODE RESPONSE POLICY");
+    expect(prompt).toContain('spell its product name exactly as "परमार्थAI"');
     expect(prompt).toContain("in any language you can understand and generate");
     expect(prompt).toContain("SSC Quant/Mathematics");
     expect(prompt).toContain("Ranker Mode");
