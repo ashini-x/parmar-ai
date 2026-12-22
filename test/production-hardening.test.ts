@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isLikelyMcqTopicReply, isMcqRequest, normalizeAnswer, normalizeSscTakeaway, parseRequestedMcqCount, readVertexGeminiStream, requiresFreshData, requiresMcqTopicClarification, type PartialAnswerHandler } from "../src/ai/gemini";
+import { buildUserPrompt, isLikelyMcqTopicReply, isMcqRequest, normalizeAnswer, normalizeSscTakeaway, parseRequestedMcqCount, readVertexGeminiStream, requiresFreshData, requiresMcqTopicClarification, sanitizeAnswerPacket, type PartialAnswerHandler } from "../src/ai/gemini";
 import { getAnalyticsConfig } from "../src/analytics/db";
 import { getConfig } from "../src/config/env";
 import { isJobLeaseOwned, isValidAnswerPacket, type JobRecord } from "../src/core/job-store";
@@ -28,6 +28,80 @@ const validPacket = {
 } as const;
 
 describe("production hardening", () => {
+  it("adds language-matched Version 1 feedback rules only to the usual SSC-mode prompt", () => {
+    const context = {
+      profile: { version: 2, targetExam: "SSC (not specified)", recentTopics: [], recentSubjects: [], attentionTopics: [], revisionQueue: [], learningSignals: [], questionCount: 0, lastUpdatedAt: 0 },
+      recentTopicHint: "", attentionTopicHint: "", revisionHint: "", recentConversation: [],
+    } as any;
+    const prompt = buildUserPrompt("Activate Ranker Mode", context, false, false, 1);
+    expect(prompt).toContain("STANDARD SSC-MODE RESPONSE POLICY");
+    expect(prompt).toContain("in any language you can understand and generate");
+    expect(prompt).toContain("SSC Quant/Mathematics");
+    expect(prompt).toContain("Ranker Mode");
+    expect(prompt).toContain("currently Version 1");
+    expect(prompt).toContain("@projectbrain");
+    expect(prompt).toContain('Set answerScope to "out_of_scope"');
+
+    const bookPrompt = buildUserPrompt("Explain this book page.", context, false, false, 1,
+      { passages: [{ pdfPage: 17, text: "A retrieved book passage." }], pageImages: [] } as any);
+    expect(bookPrompt).not.toContain("STANDARD SSC-MODE RESPONSE POLICY");
+    expect(bookPrompt).not.toContain("@projectbrain");
+  });
+
+  it("keeps recognized identity and Spanish-language requests on language-matched prompts", () => {
+    const context = {
+      profile: { version: 2, targetExam: "SSC (not specified)", recentTopics: [], recentSubjects: [], attentionTopics: [], revisionQueue: [], learningSignals: [], questionCount: 0, lastUpdatedAt: 0 },
+      recentTopicHint: "", attentionTopicHint: "", revisionHint: "", recentConversation: [],
+    } as any;
+    expect(buildUserPrompt("Who are you?", context, false, false, 1))
+      .toContain("same language and natural register as the student's current question");
+    const spanishPrompt = buildUserPrompt("¿Quién eres?", context, false, false, 1);
+    expect(spanishPrompt).toContain("in any language you can understand and generate");
+    expect(spanishPrompt).toContain("approved questions about Parmar AI/BRɅIN identity");
+  });
+
+  it("preserves localized Version 1 feedback and converts unsupported packets to text", () => {
+    const localizedNotice = "Ce bot est actuellement en version 1. Il ne prend pas encore en charge ce sujet. Dites-nous ce qu'il faudrait ajouter ou améliorer et envoyez vos commentaires à l'administrateur Telegram @projectbrain.";
+    const context = {
+      profile: { version: 2, targetExam: "SSC (not specified)", recentTopics: [], recentSubjects: [], attentionTopics: [], revisionQueue: [], learningSignals: [], questionCount: 0, lastUpdatedAt: 0 },
+      recentTopicHint: "", attentionTopicHint: "", revisionHint: "", recentConversation: [],
+    } as any;
+    const unsupported = sanitizeAnswerPacket({
+      ...validPacket,
+      answer: localizedNotice,
+      responseMode: "quiz",
+      answerScope: "out_of_scope",
+      quizQuestion: "Question",
+      quizOptions: ["A", "B"],
+      quizCorrectOptionIds: [0],
+      quizExplanation: "Explanation",
+      quizItems: [{ question: "Question", options: ["A", "B"], correctOptionIds: [0], explanation: "Explanation" }],
+      sscTakeaway: "This must not appear.",
+    } as any, false, false, "Active le mode Ranker.", context, 1);
+    expect(unsupported.answer).toBe(localizedNotice);
+    expect(unsupported.answerScope).toBe("out_of_scope");
+    expect(unsupported.responseMode).toBe("text");
+    expect(unsupported.quizItems).toEqual([]);
+    expect(unsupported.quizOptions).toEqual([]);
+    expect(unsupported.sscTakeaway).toBe("");
+    expect(unsupported.profileSignal).toBe("neutral");
+    expect(unsupported.nextRevisionTopic).toBe("");
+  });
+
+  it("preserves answerable SSC responses instead of replacing them with Version 1 feedback", () => {
+    const context = {
+      profile: { version: 2, targetExam: "SSC (not specified)", recentTopics: [], recentSubjects: [], attentionTopics: [], revisionQueue: [], learningSignals: [], questionCount: 0, lastUpdatedAt: 0 },
+      recentTopicHint: "", attentionTopicHint: "", revisionHint: "", recentConversation: [],
+    } as any;
+    const supported = sanitizeAnswerPacket({
+      ...validPacket,
+      answer: "The Battle of Plassey was fought in 1757.",
+      answerScope: "ssc_ga_gs",
+    } as any, false, false, "When was the Battle of Plassey?", context, 1);
+    expect(supported.answer).toContain("1757");
+    expect(supported.answerScope).toBe("ssc_ga_gs");
+  });
+
   it("strips all model-generated SSC Focus labels so the app adds only one", () => {
     const content = "Tincture of iodine contains iodine as the solute and alcohol as the solvent.";
     expect([
