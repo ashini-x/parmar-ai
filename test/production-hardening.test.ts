@@ -48,13 +48,16 @@ describe("production hardening", () => {
     expect(bookPrompt).not.toContain("@projectbrain");
   });
 
-  it("keeps normal SSC bot-identity answers in the language of the current question", () => {
+  it("keeps recognized identity and Spanish-language requests on language-matched prompts", () => {
     const context = {
       profile: { version: 2, targetExam: "SSC (not specified)", recentTopics: [], recentSubjects: [], attentionTopics: [], revisionQueue: [], learningSignals: [], questionCount: 0, lastUpdatedAt: 0 },
       recentTopicHint: "", attentionTopicHint: "", revisionHint: "", recentConversation: [],
     } as any;
-    expect(buildUserPrompt("¿Quién eres?", context, false, false, 1))
+    expect(buildUserPrompt("Who are you?", context, false, false, 1))
       .toContain("same language and natural register as the student's current question");
+    const spanishPrompt = buildUserPrompt("¿Quién eres?", context, false, false, 1);
+    expect(spanishPrompt).toContain("in any language you can understand and generate");
+    expect(spanishPrompt).toContain("approved questions about Parmar AI/BRɅIN identity");
   });
 
   it("preserves localized Version 1 feedback and converts unsupported packets to text", () => {
