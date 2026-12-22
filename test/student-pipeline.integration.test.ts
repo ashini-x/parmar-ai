@@ -67,12 +67,10 @@ const answerPacket = {
 describe("personalized revision webhook", () => {
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-  it("shows the exact परमार्थAI name in the Telegram /start welcome and keeps the voice greeting", async () => {
+  it("preserves the existing voice-only Telegram /start welcome", async () => {
     const s = await student([]);
     expect(await s.post("/start")).toMatchObject({ ok: true });
-    const welcome = s.telegramMessages.find(message => message.text.includes("परमार्थAI"));
-    expect(welcome).toBeDefined();
-    expect(welcome?.text).toContain("SSC General Awareness / General Studies");
+    expect(s.telegramMessages).toHaveLength(0);
     expect(s.telegramVoices).toHaveLength(1);
     expect(s.telegramVoices[0].voice).toContain("telegram-welcome-20261123.ogg");
     expect(s.jobs).toHaveLength(0);

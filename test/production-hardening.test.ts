@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildUserPrompt, isLikelyMcqTopicReply, isMcqRequest, normalizeAnswer, normalizeSscTakeaway, parseRequestedMcqCount, readVertexGeminiStream, requiresFreshData, requiresMcqTopicClarification, sanitizeAnswerPacket, type PartialAnswerHandler } from "../src/ai/gemini";
+import { buildUserPrompt, isLikelyMcqTopicReply, isMcqRequest, normalizeAnswer, normalizeSscTakeaway, parseRequestedMcqCount, readVertexGeminiStream, requiresFreshData, requiresMcqTopicClarification, sanitizeAnswerPacket, SYSTEM_INSTRUCTION, type PartialAnswerHandler } from "../src/ai/gemini";
 import { getAnalyticsConfig } from "../src/analytics/db";
 import { getConfig } from "../src/config/env";
 import { isJobLeaseOwned, isValidAnswerPacket, type JobRecord } from "../src/core/job-store";
@@ -28,6 +28,11 @@ const validPacket = {
 } as const;
 
 describe("production hardening", () => {
+  it("uses the exact परमार्थAI spelling in shared student-facing generation instructions", () => {
+    expect(SYSTEM_INSTRUCTION).toContain('use the exact product spelling "परमार्थAI"');
+    expect(SYSTEM_INSTRUCTION).toContain("Fatman book-mode answers");
+  });
+
   it("adds language-matched Version 1 feedback rules only to the usual SSC-mode prompt", () => {
     const context = {
       profile: { version: 2, targetExam: "SSC (not specified)", recentTopics: [], recentSubjects: [], attentionTopics: [], revisionQueue: [], learningSignals: [], questionCount: 0, lastUpdatedAt: 0 },
@@ -35,6 +40,7 @@ describe("production hardening", () => {
     } as any;
     const prompt = buildUserPrompt("Activate Ranker Mode", context, false, false, 1);
     expect(prompt).toContain("STANDARD SSC-MODE RESPONSE POLICY");
+    expect(prompt).toContain('spell its product name exactly as "परमार्थAI"');
     expect(prompt).toContain("in any language you can understand and generate");
     expect(prompt).toContain("SSC Quant/Mathematics");
     expect(prompt).toContain("Ranker Mode");
@@ -56,6 +62,8 @@ describe("production hardening", () => {
     } as any;
     expect(buildUserPrompt("Who are you?", context, false, false, 1))
       .toContain("same language and natural register as the student's current question");
+    expect(buildUserPrompt("Who are you?", context, false, false, 1))
+      .toContain('always display the exact spelling "परमार्थAI"');
     const spanishPrompt = buildUserPrompt("¿Quién eres?", context, false, false, 1);
     expect(spanishPrompt).toContain("in any language you can understand and generate");
     expect(spanishPrompt).toContain("approved questions about परमार्थAI/BRɅIN identity");
