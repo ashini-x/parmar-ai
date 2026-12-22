@@ -40,6 +40,7 @@ describe("production hardening", () => {
     expect(prompt).toContain("Ranker Mode");
     expect(prompt).toContain("currently Version 1");
     expect(prompt).toContain("@projectbrain");
+    expect(prompt).toContain('spell its product name exactly as "परमार्थAI"');
     expect(prompt).toContain('Set answerScope to "out_of_scope"');
 
     const bookPrompt = buildUserPrompt("Explain this book page.", context, false, false, 1,
@@ -57,7 +58,7 @@ describe("production hardening", () => {
       .toContain("same language and natural register as the student's current question");
     const spanishPrompt = buildUserPrompt("¿Quién eres?", context, false, false, 1);
     expect(spanishPrompt).toContain("in any language you can understand and generate");
-    expect(spanishPrompt).toContain("approved questions about Parmar AI/BRɅIN identity");
+    expect(spanishPrompt).toContain("approved questions about परमार्थAI/BRɅIN identity");
   });
 
   it("preserves localized Version 1 feedback and converts unsupported packets to text", () => {
